@@ -1301,6 +1301,7 @@
                     <div class="mt-3">
                         <a class="sidebar-section-toggle" data-bs-toggle="collapse" href="#menuRotinas" role="button" aria-expanded="{% if 'obra' in request.resolver_match.url_name or 'usuario' in request.resolver_match.url_name or 'veiculos' in request.resolver_match.url_name or 'permissao' in request.resolver_match.url_name or request.resolver_match.url_name == 'custos_setores' or 'detalhe_custo_producao' in request.resolver_match.url_name or 'detalhe_estoque' in request.resolver_match.url_name or 'detalhe_estrutura' in request.resolver_match.url_name or 'detalhe_nota' in request.resolver_match.url_name or 'detalhe_pedido' in request.resolver_match.url_name or 'detalhe_proposta' in request.resolver_match.url_name or 'detalhe_requisicao' in request.resolver_match.url_name or 'detalhe_romaneio' in request.resolver_match.url_name or 'detalhe_venda' in request.resolver_match.url_name or 'editar_funcionario' in request.resolver_match.url_name or 'funcionarios_por_setor' in request.resolver_match.url_name or 'lista_compras' in request.resolver_match.url_name or 'lista_contas_pagar' in request.resolver_match.url_name or 'lista_contas_receber' in request.resolver_match.url_name or 'lista_custos' in request.resolver_match.url_name or 'lista_estoque' in request.resolver_match.url_name or 'lista_estruturas' in request.resolver_match.url_name or 'lista_fornecedores' in request.resolver_match.url_name or 'lista_funcionarios' in request.resolver_match.url_name or 'lista_movimentos_hist' in request.resolver_match.url_name or 'lista_notas' in request.resolver_match.url_name or 'lista_ordem_producao' in request.resolver_match.url_name or 'lista_pedidos' in request.resolver_match.url_name or 'lista_produtos' in request.resolver_match.url_name or 'lista_propostas' in request.resolver_match.url_name or 'lista_romaneios' in request.resolver_match.url_name or 'lista_vendas' in request.resolver_match.url_name or 'movimentar' in request.resolver_match.url_name or 'movimentos' in request.resolver_match.url_name or 'nova_requisicao' in request.resolver_match.url_name or 'novo_fornecedor' in request.resolver_match.url_name or 'novo_produto' in request.resolver_match.url_name or 'novo_romaneio' in request.resolver_match.url_name or request.resolver_match.url_name == 'painel_financeiro' or request.resolver_match.url_name == 'producao' or 'rastreio_producao' in request.resolver_match.url_name or 'mesas_producao' in request.resolver_match.url_name or 'etiqueta_vidro' in request.resolver_match.url_name or request.resolver_match.url_name == 'etiqueta_esquadria' or 'saldo_produto' in request.resolver_match.url_name or request.resolver_match.url_name == 'apontamento_producao' or request.resolver_match.url_name == 'chat' %}true{% else %}false{% endif %}" aria-controls="menuRotinas" title="Rotinas">
                             <span class="hide-on-collapse">Rotinas</span>
+                            <span class="menu-chat-badge topo" id="chatBadgeTop" title="Mensagens novas no chat">!</span>
                             <i class="fa-solid fa-chevron-down sidebar-section-chevron hide-on-collapse"></i>
                         </a>
                 
@@ -1521,9 +1522,10 @@
                                         </a>
                                         <div class="collapse{% if request.resolver_match.url_name == 'chat' %} show menu-grupo-atual{% endif %}" id="modChat">
                                             <div class="menu-grupo-itens">
-                                                <a href="{% url 'chat' %}" class="menu-item {% if request.resolver_match.url_name == 'chat' %}active{% endif %}" title="Chat da fábrica">
+                                                <a href="{% url 'chat' %}" id="menuChatLink" class="menu-item {% if request.resolver_match.url_name == 'chat' %}active{% endif %}" title="Chat da fábrica">
                                                     <i class="fa-solid fa-comments" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Chat</span>
+                                                    <span class="menu-chat-badge" id="chatBadge" aria-label="Mensagens novas" title="Mensagens novas">!</span>
                                                 </a>
                                             </div>
                                         </div>
@@ -1920,5 +1922,131 @@
             });
         })();
     </script>
+
+    {# ===== Aviso de mensagem nova no chat: badge "!" no menu + som ===== #}
+    {% if request.user.is_authenticated %}
+    <script>
+    (function () {
+        'use strict';
+        var badge = document.getElementById('chatBadge');
+        var badgeTop = document.getElementById('chatBadgeTop');
+        if (!badge && !badgeTop) return;
+
+        var URL_MSGS = "{% url 'chat_mensagens' %}";
+        var K_ULTIMO = 'cv_chat_ultimo';
+        var K_LIDO = 'cv_chat_lido';
+        var INTERVALO = 7000;
+
+        var ultimo = parseInt(localStorage.getItem(K_ULTIMO) || '0', 10) || 0;
+        var lido = parseInt(localStorage.getItem(K_LIDO) || '0', 10) || 0;
+        var naPaginaChat = /^\/chat\/?$/.test(window.location.pathname);
+        var firstRun = ultimo === 0;
+        var ctxAudio = null;
+
+        function contexto() {
+            if (ctxAudio) return ctxAudio;
+            try {
+                var AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) ctxAudio = new AC();
+            } catch (e) { ctxAudio = null; }
+            return ctxAudio;
+        }
+
+        // Navegador só libera áudio depois de um clique/tecla do usuário.
+        function liberar() {
+            var a = contexto();
+            if (a && a.state === 'suspended') a.resume().catch(function () {});
+        }
+        document.addEventListener('pointerdown', liberar, { once: true });
+        document.addEventListener('keydown', liberar, { once: true });
+
+        function tocarSom() {
+            var a = contexto();
+            if (!a) return;
+            if (a.state === 'suspended') a.resume().catch(function () {});
+            var t = a.currentTime + 0.02;
+            // dois toques curtos, tipo "mensagem caindo"
+            [[987, 0.00, 0.075], [1319, 0.085, 0.13]].forEach(function (n) {
+                var osc = a.createOscillator();
+                var g = a.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(n[0], t + n[1]);
+                g.gain.setValueAtTime(0.0001, t + n[1]);
+                g.gain.exponentialRampToValueAtTime(0.22, t + n[1] + 0.012);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + n[1] + n[2]);
+                osc.connect(g);
+                g.connect(a.destination);
+                osc.start(t + n[1]);
+                osc.stop(t + n[1] + n[2] + 0.03);
+            });
+        }
+
+        function pintar(qtd) {
+            var alvos = [badge, badgeTop];
+            alvos.forEach(function (el) {
+                if (!el) return;
+                if (qtd > 0) {
+                    el.classList.add('tem');
+                    el.title = qtd + (qtd === 1 ? ' mensagem nova' : ' mensagens novas');
+                } else {
+                    el.classList.remove('tem');
+                    el.title = 'Mensagens novas';
+                }
+            });
+        }
+
+        function guardar(id) {
+            if (id > ultimo) {
+                ultimo = id;
+                localStorage.setItem(K_ULTIMO, String(ultimo));
+            }
+        }
+
+        function consultar() {
+            if (!document.hidden && naPaginaChat) return; // o proprio chat ja marca como lido
+            fetch(URL_MSGS + '?desde=' + ultimo, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (d) {
+                    if (!d || !d.mensagens) return;
+                    var maior = ultimo;
+                    var novas = 0;
+                    d.mensagens.forEach(function (m) {
+                        if (m.id > maior) maior = m.id;
+                        if (!m.meu && m.id > lido) novas++;
+                    });
+                    guardar(maior);
+
+                    if (firstRun) {           // primeira visita: nao avisa do historico
+                        firstRun = false;
+                        lido = maior;
+                        localStorage.setItem(K_LIDO, String(lido));
+                        pintar(0);
+                        return;
+                    }
+                    if (novas > 0) {
+                        pintar(novas);
+                        tocarSom();
+                    }
+                })
+                .catch(function () { /* sem rede: tenta de novo depois */ });
+        }
+
+        // Ao abrir a pagina do chat, o script do chat grava o lido; aqui limpamos o badge.
+        if (naPaginaChat) pintar(0);
+
+        consultar();
+        setInterval(consultar, INTERVALO);
+
+        // Se outra aba marcou como lido, reflete aqui.
+        window.addEventListener('storage', function (ev) {
+            if (ev.key === K_LIDO) {
+                lido = parseInt(ev.newValue || '0', 10) || 0;
+                var pendentes = 0;
+                pintar(pendentes);
+            }
+        });
+    })();
+    </script>
+    {% endif %}
 </body>
 </html>

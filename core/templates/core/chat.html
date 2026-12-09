@@ -202,6 +202,16 @@
     function iniciais(nome) {
         return nome.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
     }
+    function marcarLido() {
+        if (!ultimoId) return;
+        try {
+            localStorage.setItem('cv_chat_ultimo', String(ultimoId));
+            localStorage.setItem('cv_chat_lido', String(ultimoId));
+        } catch (e) { /* navegador sem storage */ }
+        const badge = document.getElementById('chatBadge');
+        if (badge) badge.classList.remove('tem');
+    }
+
     function pertoDoFim() {
         return caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 120;
     }
@@ -281,6 +291,7 @@
 
             const eraFim = pertoDoFim();
             (dados.mensagens || []).forEach(adicionar);
+            marcarLido();
             if (primeira || eraFim) rolarFim();
         } catch (e) {
             status.classList.add('off');
@@ -308,6 +319,7 @@
             ajustarAltura();
             if (dados.mensagem) {
                 adicionar(dados.mensagem);
+                marcarLido();
                 rolarFim();
             } else {
                 await carregar(false);
