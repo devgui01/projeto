@@ -112,16 +112,16 @@
             <div class="kpi-card kpi-peso kpi-peso-modern kpi-previsao" style="--kpi-color: #7c3aed;">
                 <div class="kpi-peso-top">
                     <span class="kpi-ico"><i class="fa-solid fa-chart-line"></i></span>
-                    <span class="kpi-label">Previsão do Mês</span>
+                    <span class="kpi-label" title="Peso das OPs que saíram da mesa no mês ÷ dias úteis decorridos × dias úteis do mês">Previsão do Mês</span>
                 </div>
-                <div class="kpi-value">{{ previsao.previsao_t|casas:2 }}<small class="kpi-unidade">t</small></div>
+                <div class="kpi-value">{{ previsao.previsao_kg|numero }}<small class="kpi-unidade">kg</small></div>
                 <div class="kpi-foot">
                     <i class="fa-solid fa-gauge-high"></i>
                     {% if previsao.peso_mes %}
-                    média {{ previsao.media_t|casas:2 }} t/dia ·
+                    média {{ previsao.media_dia|numero }} kg/dia ·
                     {{ previsao.dias_uteis_decorridos }}/{{ previsao.dias_uteis_mes }} dias úteis
                     {% else %}
-                    sem saídas na Expedição neste mês
+                    sem produção na mesa neste mês
                     {% endif %}
                 </div>
             </div>

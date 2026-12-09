@@ -890,8 +890,10 @@ def rastreio_producao(request):
 
     # ------------------------------------------------------------------
     # Previsão de fechamento do mês
-    #   Média diária = peso que CHEGOU NA EXPEDIÇÃO neste mês / dias úteis
-    #   já decorridos. Previsão = média x dias úteis do mês (seg-sex).
+    #   Produção do mês = peso das OPs que SAÍRAM DA MESA (peça produzida),
+    #   contando cada OP uma única vez.
+    #   Média diária = produção / dias úteis já decorridos.
+    #   Previsão = média x dias úteis do mês (seg-sex).
     # ------------------------------------------------------------------
     from datetime import date as _date, timedelta as _timedelta
 
@@ -913,9 +915,9 @@ def rastreio_producao(request):
     dias_uteis_mes = _dias_uteis(inicio_mes, fim_mes)
     dias_uteis_restantes = max(0, dias_uteis_mes - dias_uteis_decorridos)
 
-    # OPs que saíram pela Expedição dentro do mês (peso real produzido)
+    # OPs produzidas no mês (saíram da mesa) — cada OP conta uma vez
     ids_mes = (_Movimentacao.objects
-               .filter(setor='expedicao',
+               .filter(setor='mesa',
                        data_saida__date__gte=inicio_mes,
                        data_saida__date__lte=hoje)
                .values_list('rastreio__op_id', flat=True)
@@ -930,7 +932,6 @@ def rastreio_producao(request):
     previsao = {
         'peso_mes': round(peso_mes, 1),
         'media_dia': round(media_dia, 1),
-        'media_t': round(media_dia / 1000, 2),
         'previsao_kg': round(previsao_kg, 1),
         'previsao_t': round(previsao_kg / 1000, 2),
         'dias_uteis_decorridos': dias_uteis_decorridos,
