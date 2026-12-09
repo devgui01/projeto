@@ -19,6 +19,11 @@ from core.api import (
     api_setores,
 )
 
+from core.views.chat import (
+    chat,
+    chat_mensagens,
+)
+
 from core.views.custo import (
     cadastrar_custo,
     detalhe_custo,
@@ -213,6 +218,9 @@ urlpatterns = [
     path('industria/ordem-producao/<int:obra_op_id>/etiqueta-caixilho/', etiqueta_caixilho, name='etiqueta_caixilho'),
     path('industria/etiqueta-esquadria/', etiqueta_esquadria, name='etiqueta_esquadria'),
     # RASTREIO DE PRODUÇÃO (código de barras)
+    path('chat/', chat, name='chat'),
+    path('chat/mensagens/', chat_mensagens, name='chat_mensagens'),
+
     path('industria/rastreio/', rastreio_producao, name='rastreio_producao'),
     path('industria/rastreio/escanear/', escanear, name='escanear'),
     path('industria/rastreio/<int:op_id>/', rastreio_op, name='rastreio_op'),

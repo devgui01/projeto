@@ -84,6 +84,7 @@ SETORES_ROTINA = [
 ]
 
 ROTINAS_PADRAO = [
+    ('033', 'Chat', 'chat', 'ROTINA', 'GERAL'),
     ('008', 'Ordem de Produção (OP)', 'lista_ordem_producao', 'ROTINA', 'INDUSTRIA'),
     ('009', 'Rastreio de Produção', 'rastreio_producao', 'ROTINA', 'INDUSTRIA'),
     ('010', 'Produção', 'producao', 'ROTINA', 'INDUSTRIA'),
@@ -3151,3 +3152,27 @@ class FechamentoMes(models.Model):
 
     def __str__(self):
         return f'{self.periodo_inicio:%m/%Y} — {self.arquivo_nome}'
+
+
+class ChatMensagem(models.Model):
+    """Mensagem do chat global da fabrica.
+
+    Guarda o setor no momento do envio (snapshot): se o usuario mudar de setor
+    depois, o historico continua contando onde a mensagem foi escrita.
+    """
+
+    usuario = models.ForeignKey(
+        'auth.User', on_delete=models.CASCADE, related_name='chat_mensagens',
+        verbose_name='Usuário',
+    )
+    setor = models.CharField(max_length=100, blank=True, default='', verbose_name='Setor')
+    texto = models.TextField(max_length=2000, verbose_name='Mensagem')
+    criado_em = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name='Enviada em')
+
+    class Meta:
+        ordering = ['criado_em', 'id']
+        verbose_name = 'Mensagem do chat'
+        verbose_name_plural = 'Mensagens do chat'
+
+    def __str__(self):
+        return f'{self.usuario.username}: {self.texto[:40]}'
