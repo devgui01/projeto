@@ -1,8 +1,14 @@
 # -*- coding: utf-8 -*-
 """Versão do sistema — lida do arquivo VERSION na raiz do projeto.
 
-Fonte única: para subir a versão, edite o arquivo VERSION (uma linha, ex.
-``2.0.0``) e faça commit + tag ``v2.0.0``. Nada de número espalhado em template.
+Convenção: MAJOR.MINOR.COMMITS
+- MAJOR sobe quando muda a geração do sistema (2 = rastreio/fechamento/apontamento)
+- MINOR sobe em bloco de funcionalidades
+- PATCH = número de commits do repositório (`git rev-list --count HEAD`), então o
+  número nunca fica redondo e acompanha o histórico.
+
+Para subir: edite o VERSION, faça commit e crie a tag com o mesmo número
+(ex.: ``v2.0.204``). Nada de número espalhado em template.
 """
 import os
 
