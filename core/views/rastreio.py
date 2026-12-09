@@ -312,7 +312,8 @@ def _validar_quantidade(rastreio, qtd):
 
 
 def _registrar_por_setor(request, op_id, setor_usuario, vidro='', observacao_saida='',
-                         quantidade_produzida=None, pedir_quantidade=True, mesa=None):
+                         quantidade_produzida=None, pedir_quantidade=True, mesa=None,
+                         pedir_observacao=False, obs_confirmada=False):
     """Registra automaticamente a passagem da OP pelo setor do usuário.
 
     Lógica de DUPLO BIP:
@@ -521,6 +522,17 @@ def _registrar_por_setor(request, op_id, setor_usuario, vidro='', observacao_sai
     if rastreio.setor_atual == codigo_setor:
         # Se já bipou a entrada e NÃO bipou a saída → este é o 2º bip (saída)
         if not rastreio.aguardando_saida:
+            # Separação: antes de liberar a OP, o operador anota se ela está
+            # saindo com perfil faltante (vai para observacao_saida).
+            if pedir_observacao and codigo_setor == 'separacao' and not obs_confirmada:
+                return (
+                    None,
+                    {'rastreio': rastreio, 'setor': setor_usuario,
+                     'iniciou': False, 'bip': 'entrada', 'precisa_observacao': True},
+                    False,
+                    False,
+                )
+
             # Sem a quantidade informada: na tela de Produção a saída é
             # registrada direto (a quantidade não é coletada lá). Na tela
             # "Escanear OP" devolve o formulário, como antes.
@@ -566,7 +578,8 @@ def _registrar_por_setor(request, op_id, setor_usuario, vidro='', observacao_sai
             return (
                 None,
                 {'rastreio': rastreio, 'setor': setor_usuario, 'iniciou': False, 'bip': 'saida',
-                 'proximo_setor': prox.nome if prox else 'Expedição (fim do fluxo)'},
+                 'proximo_setor': prox.nome if prox else 'Expedição (fim do fluxo)',
+                 'observacao_saida': observacao_saida},
                 False,
                 False,
             )
@@ -1666,6 +1679,7 @@ def producao(request):
     precisa_vidro = False
     precisa_mesa = False
     precisa_quantidade_etiqueta = False
+    precisa_observacao = False
     op_id_pendente = None
 
     if not _garantir_setores():
@@ -1684,6 +1698,9 @@ def producao(request):
     vidro = request.GET.get('vidro', '').strip()
     mesa = request.GET.get('mesa', '').strip()
     setor_param = request.GET.get('setor', '').strip()
+    # Separação: observação opcional no 2º bip (ex.: OP saindo com perfil faltante)
+    observacao = request.GET.get('obs', '').strip()[:255]
+    obs_ok = request.GET.get('obs_ok') == '1'
     precisa_mesa = False
 
     if codigo:
@@ -1709,10 +1726,15 @@ def producao(request):
                         request, op_id, setor_usuario, vidro,
                         pedir_quantidade=pedir_qtd,
                         mesa=mesa if mesa else None,
+                        pedir_observacao=True,
+                        observacao_saida=observacao,
+                        obs_confirmada=obs_ok,
                     )
                     if resultado and resultado.get('precisa_quantidade_etiqueta'):
                         precisa_quantidade_etiqueta = True
-                    if precisa_vidro or precisa_mesa or precisa_quantidade_etiqueta:
+                    if resultado and resultado.get('precisa_observacao'):
+                        precisa_observacao = True
+                    if precisa_vidro or precisa_mesa or precisa_quantidade_etiqueta or precisa_observacao:
                         op_id_pendente = op_id
 
     # Tempo até a tela voltar sozinha ao estado neutro. Sete operadores usam o
@@ -1720,7 +1742,7 @@ def producao(request):
     # acha que a OP é dele. Só conta nos estados FINAIS (nunca durante as
     # perguntas de mesa/vidro/quantidade).
     reset_segundos = 0
-    if not (precisa_mesa or precisa_vidro or precisa_quantidade_etiqueta):
+    if not (precisa_mesa or precisa_vidro or precisa_quantidade_etiqueta or precisa_observacao):
         if resultado and resultado.get('bip') in ('entrada', 'saida'):
             reset_segundos = 22 if resultado.get('bip') == 'entrada' else 14
         elif erro:
@@ -1736,6 +1758,8 @@ def producao(request):
         'precisa_vidro': precisa_vidro,
         'precisa_mesa': precisa_mesa,
         'precisa_quantidade_etiqueta': precisa_quantidade_etiqueta,
+        'precisa_observacao': precisa_observacao,
+        'observacao': observacao,
         'mesa_definida': (resultado or {}).get('mesa_definida') or (mesa or ''),
         'tem_vidro_ctx': vidro in ('sim',),
         'op_id_pendente': op_id_pendente,

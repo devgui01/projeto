@@ -33,6 +33,9 @@
             {% if resultado.proximo_setor %}
             <div class="alerta-detalhe">Agora vai para <strong>{{ resultado.proximo_setor|upper }}</strong>.</div>
             {% endif %}
+            {% if resultado.observacao_saida %}
+            <div class="alerta-detalhe"><i class="fa-solid fa-note-sticky"></i> Observação: <strong>{{ resultado.observacao_saida }}</strong></div>
+            {% endif %}
             <div class="alerta-dica">Bipe a próxima OP quando ela chegar aqui.</div>
         </div>
         {% if resultado.quantidade_produzida %}
@@ -91,6 +94,51 @@
             <span class="escolha-txt">NÃO TEM VIDRO</span>
         </a>
     </section>
+
+    {% elif precisa_observacao %}
+    <section class="alerta alerta-pergunta">
+        <div class="alerta-icone"><i class="fa-solid fa-clipboard-check"></i></div>
+        <div class="alerta-corpo">
+            <div class="alerta-etiqueta">SEPARAÇÃO · 2º BIP</div>
+            <div class="alerta-titulo">A OP está saindo com perfil faltante?</div>
+            <div class="alerta-dica">Se faltar material, escreva abaixo e libere. Se estiver completa, toque em “NÃO FALTA NADA”.</div>
+        </div>
+    </section>
+
+    <div class="resumo-op">
+        <div class="resumo-linha">
+            <span class="resumo-rotulo">OP</span>
+            <span class="resumo-valor">{{ resultado.rastreio.op_numero|default:resultado.rastreio.op_id }}</span>
+        </div>
+        <div class="resumo-linha">
+            <span class="resumo-rotulo">OBRA</span>
+            <span class="resumo-valor">{{ resultado.rastreio.obra|default:"—" }}</span>
+        </div>
+        <div class="resumo-linha">
+            <span class="resumo-rotulo">PRODUTO</span>
+            <span class="resumo-valor">{{ resultado.rastreio.produto|default:"—" }}</span>
+        </div>
+    </div>
+
+    <form method="GET" action="{% url 'producao' %}" class="form-qtd" id="formObservacao">
+        <input type="hidden" name="codigo" value="{{ codigo|urlencode }}">
+        <input type="hidden" name="obs_ok" value="1">
+        {% if setor_param %}<input type="hidden" name="setor" value="{{ setor_param }}">{% endif %}
+
+        <label class="qtd-rotulo" for="campoObs">OBSERVAÇÃO (opcional)</label>
+        <textarea id="campoObs" name="obs" class="qtd-obs" rows="3" maxlength="255"
+                  placeholder="Ex.: saindo com 2 perfis 40x40 faltando — avisar o PPCP"
+                  style="min-height:96px;resize:vertical;width:100%" autofocus></textarea>
+
+        <button type="submit" class="botao-gigante botao-confirmar">
+            <i class="fa-solid fa-paper-plane"></i> SALVAR OBSERVAÇÃO E LIBERAR
+        </button>
+
+        <a href="?codigo={{ codigo|urlencode }}&obs_ok=1{% if setor_param %}&setor={{ setor_param|urlencode }}{% endif %}"
+           class="botao-gigante" style="margin-top:10px;background:#475569;color:#fff;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px">
+            <i class="fa-solid fa-check-double"></i> NÃO FALTA NADA
+        </a>
+    </form>
 
     {% elif precisa_quantidade_etiqueta %}
     <section class="alerta alerta-pergunta">
