@@ -19,34 +19,6 @@
     {% url 'menu_principal' as url_inicio %}
     {% include 'core/partials/page_header.html' with titulo="Rastreio de Produção" subtitulo="Acompanhe a OP pelos setores da fábrica em tempo real." acao_icone="fa-industry" voltar_url=url_inicio %}
 
-    <!-- KPIs -->
-    <div class="row g-3 mb-3 flex-shrink-0">
-        <div class="col-md-3 col-sm-6">
-            <div class="kpi-card" style="--kpi-color: #0b3882;">
-                <div class="kpi-label"><i class="fa-solid fa-gears me-1"></i> Em Produção</div>
-                <div class="kpi-value">{{ kpis.total_ativas }}</div>
-            </div>
-        </div>
-        <div class="col-md-3 col-sm-6">
-            <div class="kpi-card" style="--kpi-color: #16a34a;">
-                <div class="kpi-label"><i class="fa-solid fa-circle-check me-1"></i> Concluídas</div>
-                <div class="kpi-value">{{ kpis.total_concluidas }}</div>
-            </div>
-        </div>
-        <div class="col-md-3 col-sm-6">
-            <div class="kpi-card" style="--kpi-color: #16a34a;">
-                <div class="kpi-label"><i class="fa-solid fa-thumbs-up me-1"></i> Sem Problema</div>
-                <div class="kpi-value">{{ kpis.sem_problema }}</div>
-            </div>
-        </div>
-        <div class="col-md-3 col-sm-6">
-            <div class="kpi-card" style="--kpi-color: #d97706;">
-                <div class="kpi-label"><i class="fa-solid fa-triangle-exclamation me-1"></i> Atenção</div>
-                <div class="kpi-value">{{ kpis.atencao }}</div>
-            </div>
-        </div>
-    </div>
-
     <!-- KPIs de PESO — destaque máximo -->
     <div class="row g-3 mb-3 flex-shrink-0 kpeso-row">
         <div class="col-md-4 col-sm-6">
