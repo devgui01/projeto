@@ -69,8 +69,8 @@
     display: grid; place-items: center; font-size: 1.15rem;
     color: #25d366; background: rgba(37, 211, 102, .14);
 }
-.chat-titulo { font-size: .98rem; font-weight: 800; margin: 0; }
-.chat-sub { font-size: .71rem; color: var(--cv-text-muted); margin: 1px 0 0; }
+.chat-titulo { font-size: 1.08rem; font-weight: 800; margin: 0; }
+.chat-sub { font-size: .78rem; color: var(--cv-text-muted); margin: 2px 0 0; }
 .chat-setor-chip {
     display: inline-block; margin-left: 4px;
     font-size: .58rem; font-weight: 800; text-transform: uppercase; letter-spacing: .5px;
@@ -95,22 +95,24 @@
 
 .chat-dia {
     align-self: center; margin: 6px 0 2px;
-    font-size: .6rem; font-weight: 800; letter-spacing: .5px; text-transform: uppercase;
+    font-size: .66rem; font-weight: 800; letter-spacing: .5px; text-transform: uppercase;
     color: var(--cv-text-muted);
     background: color-mix(in srgb, var(--cv-text) 7%, transparent);
     padding: 2px 10px; border-radius: 999px;
 }
-.chat-linha { display: flex; gap: 9px; align-items: flex-end; max-width: 74%; }
+.chat-linha { display: flex; gap: 10px; align-items: flex-end; max-width: 76%; }
 .chat-linha.minha { align-self: flex-end; flex-direction: row-reverse; }
 .chat-avatar {
-    width: 32px; height: 32px; flex: 0 0 32px; border-radius: 50%;
-    display: grid; place-items: center;
-    font-size: .68rem; font-weight: 800; color: #fff;
+    width: 38px; height: 38px; flex: 0 0 38px; border-radius: 50%;
+    display: grid; place-items: center; overflow: hidden;
+    font-size: .74rem; font-weight: 800; color: #fff;
     background: var(--cv-blue);
+    border: 2px solid color-mix(in srgb, var(--cv-surface) 70%, transparent);
+    box-shadow: 0 3px 8px -6px rgba(15, 23, 42, .6);
 }
-.chat-linha.minha .chat-avatar { display: none; }
+.chat-avatar-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .chat-balao {
-    padding: 8px 12px 7px;
+    padding: 9px 13px 8px;
     border-radius: 12px 12px 12px 4px;
     background: var(--cv-surface-2, color-mix(in srgb, var(--cv-text) 5%, var(--cv-surface)));
     border: 1px solid var(--cv-line);
@@ -124,17 +126,17 @@
     color: #eafff2;
 }
 .chat-autor {
-    font-size: .64rem; font-weight: 800; margin-bottom: 1px;
-    color: var(--cv-blue); display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+    font-size: .82rem; font-weight: 800; margin-bottom: 2px; letter-spacing: .1px;
+    color: var(--cv-blue); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
 }
 .chat-linha.minha .chat-autor { color: #b9f6ce; }
 .chat-autor-setor {
-    font-size: .55rem; font-weight: 800; text-transform: uppercase; letter-spacing: .4px;
-    padding: 0 6px; border-radius: 999px;
+    font-size: .62rem; font-weight: 800; text-transform: uppercase; letter-spacing: .4px;
+    padding: 1px 7px; border-radius: 999px;
     background: color-mix(in srgb, currentColor 16%, transparent);
 }
-.chat-balao-txt { font-size: .87rem; line-height: 1.48; white-space: pre-wrap; word-break: break-word; }
-.chat-hora { font-size: .55rem; opacity: .65; text-align: right; margin-top: 2px; }
+.chat-balao-txt { font-size: .93rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+.chat-hora { font-size: .63rem; opacity: .7; text-align: right; margin-top: 3px; }
 
 .chat-form {
     display: flex; align-items: flex-end; gap: 9px;
@@ -222,13 +224,20 @@
         linha.className = 'chat-linha' + (msg.meu ? ' minha' : '');
         linha.dataset.id = msg.id;
 
-        if (!msg.meu) {
-            const av = document.createElement('span');
-            av.className = 'chat-avatar';
+        const av = document.createElement('span');
+        av.className = 'chat-avatar';
+        if (msg.foto) {
+            const img = document.createElement('img');
+            img.className = 'chat-avatar-img';
+            img.src = msg.foto;
+            img.alt = msg.autor;
+            img.loading = 'lazy';
+            av.appendChild(img);
+        } else {
             av.textContent = iniciais(msg.autor);
             av.style.background = corDoAutor(msg.autor);
-            linha.appendChild(av);
         }
+        linha.appendChild(av);
 
         const balao = document.createElement('div');
         balao.className = 'chat-balao';

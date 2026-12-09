@@ -34,6 +34,20 @@ def setor_do_usuario(user):
     return perfil.get_setor_display()
 
 
+def foto_do_usuario(user):
+    """URL da foto de perfil (ou '' se o usuario nao tiver)."""
+    try:
+        perfil = user.perfil
+    except (ObjectDoesNotExist, AttributeError):
+        return ''
+    if perfil and perfil.foto:
+        try:
+            return perfil.foto.url
+        except ValueError:
+            return ''
+    return ''
+
+
 def _serializar(mensagem, usuario_id):
     local = timezone.localtime(mensagem.criado_em)
     nome = mensagem.usuario.get_full_name().strip() or mensagem.usuario.username
@@ -41,6 +55,7 @@ def _serializar(mensagem, usuario_id):
         'id': mensagem.id,
         'autor': nome,
         'username': mensagem.usuario.username,
+        'foto': foto_do_usuario(mensagem.usuario),
         'setor': mensagem.setor or '—',
         'texto': mensagem.texto,
         'hora': local.strftime('%H:%M'),
@@ -96,7 +111,7 @@ def chat_mensagens(request):
         })
 
     desde = request.GET.get('desde')
-    qs = ChatMensagem.objects.select_related('usuario').order_by('criado_em', 'id')
+    qs = ChatMensagem.objects.select_related('usuario', 'usuario__perfil').order_by('criado_em', 'id')
 
     if desde:
         try:
