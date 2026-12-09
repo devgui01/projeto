@@ -888,6 +888,56 @@ def rastreio_producao(request):
         for r in rastreios if r.status != 'CONCLUIDA'
     )
 
+    # ------------------------------------------------------------------
+    # Previsão de fechamento do mês
+    #   Média diária = peso que CHEGOU NA EXPEDIÇÃO neste mês / dias úteis
+    #   já decorridos. Previsão = média x dias úteis do mês (seg-sex).
+    # ------------------------------------------------------------------
+    from datetime import date as _date, timedelta as _timedelta
+
+    from core.models import MovimentacaoOP as _Movimentacao
+
+    hoje = _date.today()
+    inicio_mes = hoje.replace(day=1)
+    fim_mes = (inicio_mes.replace(day=28) + _timedelta(days=4)).replace(day=1) - _timedelta(days=1)
+
+    def _dias_uteis(ini, fim):
+        total, dia = 0, ini
+        while dia <= fim:
+            if dia.weekday() < 5:
+                total += 1
+            dia += _timedelta(days=1)
+        return total
+
+    dias_uteis_decorridos = _dias_uteis(inicio_mes, hoje)
+    dias_uteis_mes = _dias_uteis(inicio_mes, fim_mes)
+    dias_uteis_restantes = max(0, dias_uteis_mes - dias_uteis_decorridos)
+
+    # OPs que saíram pela Expedição dentro do mês (peso real produzido)
+    ids_mes = (_Movimentacao.objects
+               .filter(setor='expedicao',
+                       data_saida__date__gte=inicio_mes,
+                       data_saida__date__lte=hoje)
+               .values_list('rastreio__op_id', flat=True)
+               .distinct())
+    peso_mes = float(
+        ObraOP.objects.filter(pk__in=list(ids_mes))
+        .aggregate(total=_Sum('peso'))['total'] or 0
+    )
+    media_dia = peso_mes / dias_uteis_decorridos if dias_uteis_decorridos else 0.0
+    previsao_kg = media_dia * dias_uteis_mes
+
+    previsao = {
+        'peso_mes': round(peso_mes, 1),
+        'media_dia': round(media_dia, 1),
+        'media_t': round(media_dia / 1000, 2),
+        'previsao_kg': round(previsao_kg, 1),
+        'previsao_t': round(previsao_kg / 1000, 2),
+        'dias_uteis_decorridos': dias_uteis_decorridos,
+        'dias_uteis_mes': dias_uteis_mes,
+        'dias_uteis_restantes': dias_uteis_restantes,
+    }
+
     # Inicializa TODOS os setores ativos com peso 0
     peso_setor = {s.nome: 0.0 for s in setores}
     peso_por_setor_detalhado = {s.codigo: {'nome': s.nome, 'valor': 0.0} for s in setores}
@@ -934,6 +984,7 @@ def rastreio_producao(request):
                 'peso_em_producao': round(peso_em_producao, 1),
                 'peso_concluido': round(peso_concluido, 1),
             },
+            'previsao': previsao,
             'tempo_setores_medio': tempo_setores_medio,
             'tempo_setores_total': tempo_setores_total,
             'dist_setor': dist_setor,

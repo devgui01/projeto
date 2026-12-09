@@ -19,24 +19,111 @@
     {% url 'menu_principal' as url_inicio %}
     {% include 'core/partials/page_header.html' with titulo="Rastreio de Produção" subtitulo="Acompanhe a OP pelos setores da fábrica em tempo real." acao_icone="fa-industry" voltar_url=url_inicio %}
 
-    <!-- KPIs de PESO — destaque máximo -->
+<style>
+    /* ---- KPIs de peso: cards modernos (rastreio) ---- */
+    .kpeso-row .kpi-peso-modern {
+        padding: 14px 16px 15px;
+        border-radius: 16px;
+        border: 1px solid color-mix(in srgb, var(--kpi-color) 28%, var(--cv-line));
+        background:
+            radial-gradient(120% 120% at 100% 0%,
+                color-mix(in srgb, var(--kpi-color) 20%, transparent) 0%,
+                transparent 55%),
+            linear-gradient(160deg,
+                color-mix(in srgb, var(--kpi-color) 10%, var(--cv-surface)) 0%,
+                var(--cv-surface) 70%);
+        box-shadow: 0 14px 30px -24px color-mix(in srgb, var(--kpi-color) 70%, transparent);
+        transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+    .kpeso-row .kpi-peso-modern:hover {
+        transform: translateY(-3px);
+        border-color: color-mix(in srgb, var(--kpi-color) 55%, var(--cv-line));
+        box-shadow: 0 18px 36px -24px color-mix(in srgb, var(--kpi-color) 80%, transparent);
+    }
+    .kpi-peso-modern::before { display: none; }
+    .kpi-peso-modern::after {
+        height: 3px;
+        opacity: .85;
+        background: linear-gradient(90deg, var(--kpi-color),
+                    color-mix(in srgb, var(--kpi-color) 25%, transparent));
+    }
+    .kpi-peso-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .kpi-ico {
+        width: 30px; height: 30px; border-radius: 10px;
+        display: grid; place-items: center; flex: 0 0 30px;
+        background: color-mix(in srgb, var(--kpi-color) 16%, transparent);
+        color: var(--kpi-color); font-size: .82rem;
+    }
+    .kpi-peso-modern .kpi-label {
+        font-size: .67rem; font-weight: 800; letter-spacing: .09em;
+        color: var(--cv-text-muted); line-height: 1.15;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .kpi-peso-modern .kpi-value {
+        margin-top: .55rem;
+        font-size: clamp(1.65rem, 2.5vw, 2.5rem);
+        font-weight: 900; letter-spacing: -.02em; line-height: 1;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .kpi-peso-modern .kpi-unidade { margin-left: .3rem; }
+    .kpi-foot {
+        margin-top: .5rem; font-size: .7rem; font-weight: 600;
+        color: var(--cv-text-muted); display: flex; align-items: center; gap: .35rem;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .kpi-foot i { color: var(--kpi-color); font-size: .66rem; }
+    .kpi-previsao { border-width: 1px; }
+    @media (max-width: 575.98px) {
+        .kpi-peso-modern .kpi-value { font-size: 1.45rem; }
+    }
+</style>
+
+
+    <!-- KPIs de PESO — cards modernos + previsao do mes -->
     <div class="row g-3 mb-3 flex-shrink-0 kpeso-row">
-        <div class="col-md-4 col-sm-6">
-            <div class="kpi-card kpi-peso" style="--kpi-color: #0b3882;">
-                <div class="kpi-label"><i class="fa-solid fa-weight-hanging me-1"></i> Peso Lançado (OP)</div>
-                <div class="kpi-value">{{ kpis.peso_lancado|quantidade }} <small class="kpi-unidade">kg</small></div>
+        <div class="col-xl-3 col-md-6">
+            <div class="kpi-card kpi-peso kpi-peso-modern" style="--kpi-color: #0b3882;">
+                <div class="kpi-peso-top">
+                    <span class="kpi-ico"><i class="fa-solid fa-weight-hanging"></i></span>
+                    <span class="kpi-label">Peso Lançado (OP)</span>
+                </div>
+                <div class="kpi-value">{{ kpis.peso_lancado|quantidade }}<small class="kpi-unidade">kg</small></div>
             </div>
         </div>
-        <div class="col-md-4 col-sm-6">
-            <div class="kpi-card kpi-peso" style="--kpi-color: #d97706;">
-                <div class="kpi-label"><i class="fa-solid fa-gears me-1"></i> Peso em Produção</div>
-                <div class="kpi-value">{{ kpis.peso_em_producao|quantidade }} <small class="kpi-unidade">kg</small></div>
+        <div class="col-xl-3 col-md-6">
+            <div class="kpi-card kpi-peso kpi-peso-modern" style="--kpi-color: #d97706;">
+                <div class="kpi-peso-top">
+                    <span class="kpi-ico"><i class="fa-solid fa-gears"></i></span>
+                    <span class="kpi-label">Peso em Produção</span>
+                </div>
+                <div class="kpi-value">{{ kpis.peso_em_producao|quantidade }}<small class="kpi-unidade">kg</small></div>
             </div>
         </div>
-        <div class="col-md-4 col-sm-6">
-            <div class="kpi-card kpi-peso" style="--kpi-color: #16a34a;">
-                <div class="kpi-label"><i class="fa-solid fa-circle-check me-1"></i> Peso Concluído</div>
-                <div class="kpi-value">{{ kpis.peso_concluido|quantidade }} <small class="kpi-unidade">kg</small></div>
+        <div class="col-xl-3 col-md-6">
+            <div class="kpi-card kpi-peso kpi-peso-modern" style="--kpi-color: #16a34a;">
+                <div class="kpi-peso-top">
+                    <span class="kpi-ico"><i class="fa-solid fa-circle-check"></i></span>
+                    <span class="kpi-label">Peso Concluído</span>
+                </div>
+                <div class="kpi-value">{{ kpis.peso_concluido|quantidade }}<small class="kpi-unidade">kg</small></div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="kpi-card kpi-peso kpi-peso-modern kpi-previsao" style="--kpi-color: #7c3aed;">
+                <div class="kpi-peso-top">
+                    <span class="kpi-ico"><i class="fa-solid fa-chart-line"></i></span>
+                    <span class="kpi-label">Previsão do Mês</span>
+                </div>
+                <div class="kpi-value">{{ previsao.previsao_t|casas:2 }}<small class="kpi-unidade">t</small></div>
+                <div class="kpi-foot">
+                    <i class="fa-solid fa-gauge-high"></i>
+                    {% if previsao.peso_mes %}
+                    média {{ previsao.media_t|casas:2 }} t/dia ·
+                    {{ previsao.dias_uteis_decorridos }}/{{ previsao.dias_uteis_mes }} dias úteis
+                    {% else %}
+                    sem saídas na Expedição neste mês
+                    {% endif %}
+                </div>
             </div>
         </div>
     </div>
