@@ -20,7 +20,7 @@
 
 [![Status](https://img.shields.io/badge/status-em%20produ%C3%A7%C3%A3o-success)]()
 [![Versão](https://img.shields.io/badge/vers%C3%A3o-2.x-blue)]()
-[![Commits](https://img.shields.io/badge/commits-219-blue)]()
+[![Commits](https://img.shields.io/badge/commits-221-blue)]()
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-red)]()
 
 <sub>🇧🇷 <b>Português</b> · <a href="#-english">🇺🇸 English</a></sub>
