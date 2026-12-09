@@ -936,6 +936,15 @@
         .sidebar-brand-container { gap: 9px; min-width: 0; }
         .sidebar-logo-img { height: 26px; }
         .sidebar-brand-text { line-height: 1.15; letter-spacing: -.01em; }
+        .sidebar-versao {
+            display: inline-block;
+            margin-top: 2px;
+            font-size: .74rem;
+            font-weight: 800;
+            letter-spacing: .02em;
+            color: #3d4a5c;
+        }
+        [data-bs-theme="dark"] .sidebar-versao { color: #c9d1d9; }
         #toggleSidebarBtn {
             width: 28px;
             height: 28px;
@@ -1257,7 +1266,7 @@
                         <span class="sidebar-brand-text text-truncate">
                             <span class="brand-casanova">CASANOVA</span> <span class="brand-esquadrias">ESQUADRIAS</span>
                         </span>
-                        <span class="text-muted" style="font-size: 0.62rem;">V.{% versao_sistema %}</span>
+                        <span class="sidebar-versao">V.{% versao_sistema %}</span>
                     </div>
                 </div>
             
