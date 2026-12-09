@@ -67,6 +67,31 @@ pode ser arrastado pela barra de título e minimizado. Fora da página /chat/
 }
 .cw-head-btn:hover { background: rgba(255, 255, 255, .26); }
 
+.cw-tabs {
+    display: flex; gap: 4px; align-items: center;
+    padding: 6px 8px; overflow-x: auto; flex: 0 0 auto;
+    border-bottom: 1px solid color-mix(in srgb, var(--cv-text, #0f172a) 10%, transparent);
+    background: var(--cv-surface, #fff);
+    scrollbar-width: thin;
+}
+.cw-tab {
+    border: 1px solid color-mix(in srgb, var(--cv-text, #0f172a) 14%, transparent);
+    background: transparent; color: var(--cv-text-muted, #64748b);
+    font-size: .68rem; font-weight: 800; white-space: nowrap;
+    padding: 4px 10px; border-radius: 999px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+}
+.cw-tab:hover { border-color: var(--cv-blue, #0b3882); color: var(--cv-blue, #0b3882); }
+.cw-tab.ativa { background: var(--cv-blue, #0b3882); border-color: var(--cv-blue, #0b3882); color: #fff; }
+.cw-tab .cw-tab-num {
+    font-size: .58rem; font-weight: 900; background: #dc2626; color: #fff;
+    min-width: 15px; height: 15px; line-height: 15px; border-radius: 999px; text-align: center; padding: 0 3px;
+}
+.cw-mention {
+    font-weight: 800; color: #0b6b3a; background: rgba(22, 163, 74, .14);
+    padding: 0 4px; border-radius: 5px; cursor: pointer;
+}
+.cw-linha.minha .cw-mention { color: #04310f; background: rgba(255, 255, 255, .35); }
 .cw-msgs {
     flex: 1; min-height: 0; overflow-y: auto;
     padding: .7rem .75rem .8rem;
@@ -145,6 +170,10 @@ pode ser arrastado pela barra de título e minimizado. Fora da página /chat/
         <button type="button" class="cw-head-btn" id="cwFechar" title="Minimizar"><i class="fa-solid fa-minus"></i></button>
     </div>
 
+    <div class="cw-tabs" id="cwTabs">
+        <button type="button" class="cw-tab ativa" data-aba="geral">Geral</button>
+    </div>
+
     <div class="cw-msgs" id="cwMsgs">
         <div class="cw-vazio" id="cwVazio"><i class="fa-regular fa-comments"></i>Nenhuma mensagem ainda.</div>
     </div>
@@ -175,6 +204,9 @@ pode ser arrastado pela barra de título e minimizado. Fora da página /chat/
     var BADGE = document.getElementById('cwBadge');
     var SUB = document.getElementById('cwSub');
     var CSRF = FORM.querySelector('[name=csrfmiddlewaretoken]').value;
+    var TABS = document.getElementById('cwTabs');
+    var abaAtual = 'geral';
+    var nomesPorUsuario = {};
 
     var K_ULTIMO = 'cv_chat_ultimo', K_LIDO = 'cv_chat_lido';
     var K_POS = 'cv_chat_pos', K_ABERTO = 'cv_chat_aberto';
@@ -245,6 +277,80 @@ pode ser arrastado pela barra de título e minimizado. Fora da página /chat/
     function pertoDoFim() { return MSGS.scrollHeight - MSGS.scrollTop - MSGS.clientHeight < 80; }
     function rolarFim() { MSGS.scrollTop = MSGS.scrollHeight; }
 
+    function garantirAba(username, nome) {
+        if (!username) return null;
+        var u = String(username).toLowerCase();
+        var existente = TABS.querySelector('[data-aba="' + u.replace(/"/g, '') + '"]');
+        if (existente) {
+            if (nome) { nomesPorUsuario[u] = nome; existente.textContent = nome; }
+            return existente;
+        }
+        nomesPorUsuario[u] = nome || u;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cw-tab';
+        b.dataset.aba = u;
+        b.textContent = nomesPorUsuario[u];
+        TABS.appendChild(b);
+        return b;
+    }
+
+    function aplicarFiltro() {
+        var u = abaAtual;
+        MSGS.querySelectorAll('.cw-linha').forEach(function (l) {
+            var mencoes = (l.dataset.mencoes || '').split(',');
+            var mostrar = (u === 'geral')
+                || (l.dataset.autor === u)
+                || (l.dataset.meu === '1' && mencoes.indexOf(u) !== -1);
+            l.style.display = mostrar ? '' : 'none';
+        });
+    }
+
+    function trocarAba(u, nome) {
+        abaAtual = u;
+        if (u !== 'geral') garantirAba(u, nome);
+        TABS.querySelectorAll('.cw-tab').forEach(function (b) {
+            b.classList.toggle('ativa', b.dataset.aba === u);
+        });
+        aplicarFiltro();
+        rolarFim();
+    }
+
+    TABS.addEventListener('click', function (ev) {
+        var b = ev.target.closest('.cw-tab');
+        if (b) trocarAba(b.dataset.aba);
+    });
+
+    MSGS.addEventListener('click', function (ev) {
+        var sp = ev.target.closest('.cw-mention');
+        if (!sp) return;
+        var u = sp.dataset.user;
+        trocarAba(u, sp.textContent.replace('@', ''));
+    });
+
+    function preencherTexto(el, m) {
+        var texto = m.texto || '';
+        var mencoes = m.mencoes || [];
+        if (!mencoes.length) { el.textContent = texto; return; }
+        var re = /@([A-Za-z0-9_.\-]{2,30})/g;
+        var ultimo = 0;
+        var achado;
+        while ((achado = re.exec(texto)) !== null) {
+            var nome = achado[1].toLowerCase();
+            if (mencoes.indexOf(nome) === -1) continue;
+            if (achado.index > ultimo) {
+                el.appendChild(document.createTextNode(texto.slice(ultimo, achado.index)));
+            }
+            var sp = document.createElement('span');
+            sp.className = 'cw-mention';
+            sp.dataset.user = nome;
+            sp.textContent = achado[0];
+            el.appendChild(sp);
+            ultimo = achado.index + achado[0].length;
+        }
+        if (ultimo < texto.length) el.appendChild(document.createTextNode(texto.slice(ultimo)));
+    }
+
     function adicionar(m) {
         if (MSGS.querySelector('[data-id="' + m.id + '"]')) return;
         if (m.data !== ultimaData) {
@@ -257,6 +363,9 @@ pode ser arrastado pela barra de título e minimizado. Fora da página /chat/
         var linha = document.createElement('div');
         linha.className = 'cw-linha' + (m.meu ? ' minha' : '');
         linha.dataset.id = m.id;
+        linha.dataset.autor = (m.username || '').toLowerCase();
+        linha.dataset.meu = m.meu ? '1' : '0';
+        linha.dataset.mencoes = (m.mencoes || []).join(',');
 
         var av = document.createElement('span');
         av.className = 'cw-av';
@@ -286,13 +395,22 @@ pode ser arrastado pela barra de título e minimizado. Fora da página /chat/
         }
         var txt = document.createElement('div');
         txt.className = 'cw-txt';
-        txt.textContent = m.texto;
+        preencherTexto(txt, m);
         balao.appendChild(txt);
         var hora = document.createElement('div');
         hora.className = 'cw-hora';
         hora.textContent = m.hora;
         balao.appendChild(hora);
         linha.appendChild(balao);
+
+        if (abaAtual !== 'geral') {
+            var mm = (m.mencoes || []);
+            var mostra = (linha.dataset.autor === abaAtual)
+                || (m.meu && mm.indexOf(abaAtual) !== -1);
+            if (!mostra) linha.style.display = 'none';
+        }
+
+        if (!m.meu && m.me_mencionou) garantirAba(m.username, m.autor);
 
         MSGS.appendChild(linha);
         if (VAZIO) VAZIO.style.display = 'none';
@@ -312,13 +430,13 @@ pode ser arrastado pela barra de título e minimizado. Fora da página /chat/
         } catch (e) { /* ignora */ }
     }
 
-    function abrir() {
+    function abrir(semCarregar) {
         aberto = true;
         localStorage.setItem(K_ABERTO, '1');
         PANEL.hidden = false;
         FAB.classList.add('ativo');
         posicionarInicial();
-        carregar(true);
+        if (!semCarregar) carregar(true);
         setTimeout(function () { TEXTO.focus(); }, 120);
     }
     function fechar() {
@@ -370,13 +488,23 @@ pode ser arrastado pela barra de título e minimizado. Fora da página /chat/
             .then(function (d) {
                 if (!d || !d.mensagens) return;
                 var novas = 0;
+                var quemMeChamou = null;
                 d.mensagens.forEach(function (m) {
                     adicionar(m);
                     if (!m.meu && m.id > lido) novas++;
+                    if (!m.meu && m.me_mencionou) quemMeChamou = m;
                 });
+
                 if (primeiraCarga) {
                     primeiraCarga = false;
                     marcarLido();
+                } else if (quemMeChamou) {
+                    // Alguem me chamou com @: abre o chat na aba da pessoa.
+                    garantirAba(quemMeChamou.username, quemMeChamou.autor);
+                    if (!aberto) abrir(true);
+                    trocarAba(quemMeChamou.username, quemMeChamou.autor);
+                    tocarSom();
+                    pintar(Math.max(novas, 1));
                 } else if (novas > 0) {
                     if (aberto && !document.hidden) {
                         marcarLido();
@@ -412,6 +540,10 @@ pode ser arrastado pela barra de título e minimizado. Fora da página /chat/
                     adicionar(res.d.mensagem);
                     marcarLido();
                     rolarFim();
+                    var marcas = res.d.mensagem.mencoes || [];
+                    if (marcas.length) {
+                        trocarAba(marcas[0], marcas[0]);
+                    }
                 } else {
                     carregar(false);
                 }

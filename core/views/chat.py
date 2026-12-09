@@ -6,6 +6,7 @@ para o Estoque avisar que faltou material, a Mesa avisar de um vidro quebrado
 etc. Cada mensagem mostra o nome do usuário e o setor no momento do envio.
 """
 import json
+import re
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ObjectDoesNotExist
@@ -19,6 +20,9 @@ from core.models import ChatMensagem
 LIMITE_INICIAL = 100
 LIMITE_POLL = 200
 TAMANHO_MAXIMO = 2000
+
+# @usuario — usado para chamar atencao de alguem no chat.
+MENCAO_RE = re.compile(r'@([A-Za-z0-9_.\-]{2,30})')
 
 
 def setor_do_usuario(user):
@@ -48,9 +52,27 @@ def foto_do_usuario(user):
     return ''
 
 
-def _serializar(mensagem, usuario_id):
+def _usuarios_por_username():
+    from django.contrib.auth.models import User
+    return {u.username.lower(): u for u in User.objects.filter(is_active=True)}
+
+
+def _mencoes_do_texto(texto, mapa):
+    """Nomes de usuario citados com @ que realmente existem."""
+    encontrados = []
+    for nome in MENCAO_RE.findall(texto or ''):
+        chave = nome.lower()
+        if chave in mapa and chave not in encontrados:
+            encontrados.append(chave)
+    return encontrados
+
+
+def _serializar(mensagem, usuario_id, mapa_usuarios=None, meu_username=''):
     local = timezone.localtime(mensagem.criado_em)
     nome = mensagem.usuario.get_full_name().strip() or mensagem.usuario.username
+    mapa = mapa_usuarios if mapa_usuarios is not None else _usuarios_por_username()
+    mencoes = _mencoes_do_texto(mensagem.texto, mapa)
+    meu = (meu_username or '').lower()
     return {
         'id': mensagem.id,
         'autor': nome,
@@ -61,6 +83,8 @@ def _serializar(mensagem, usuario_id):
         'hora': local.strftime('%H:%M'),
         'data': local.strftime('%d/%m/%Y'),
         'meu': mensagem.usuario_id == usuario_id,
+        'mencoes': mencoes,
+        'me_mencionou': bool(meu) and meu in mencoes,
     }
 
 
@@ -107,7 +131,8 @@ def chat_mensagens(request):
         )
         return JsonResponse({
             'ok': True,
-            'mensagem': _serializar(mensagem, request.user.id),
+            'mensagem': _serializar(mensagem, request.user.id,
+                                    meu_username=request.user.username),
         })
 
     desde = request.GET.get('desde')
@@ -123,6 +148,10 @@ def chat_mensagens(request):
         mensagens = list(qs.order_by('-criado_em', '-id')[:LIMITE_INICIAL])
         mensagens.reverse()
 
+    mapa = _usuarios_por_username()
     return JsonResponse({
-        'mensagens': [_serializar(m, request.user.id) for m in mensagens],
+        'mensagens': [
+            _serializar(m, request.user.id, mapa, request.user.username)
+            for m in mensagens
+        ],
     })
