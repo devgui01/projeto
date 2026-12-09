@@ -5,14 +5,15 @@
 <div class="container-fluid py-3 px-3">
 
     {# ===================== HERO ===================== #}
-    <div class="card hero-card border-0 shadow-lg position-relative overflow-hidden w-100">
+    <div class="card hero-card border-0 position-relative overflow-hidden w-100 mb-3">
         <div class="hero-glow"></div>
-        <div class="card-body p-4 position-relative z-1">
+        <div class="card-body p-3 p-lg-4 position-relative z-1">
             <div class="row align-items-center justify-content-between g-3">
 
                 <div class="col-lg-7">
                     <div class="hero-eyebrow">
-                        <i class="fa-solid fa-house-chimney"></i> Portal Oficial
+                        <span class="hero-eyebrow-ico"><i class="fa-solid fa-house-chimney"></i></span>
+                        Portal Oficial
                     </div>
                     <h1 class="hero-titulo">
                         CASANOVA <span>ESQUADRIAS</span>
@@ -43,7 +44,7 @@
                                 <div class="hero-data-label">Agora</div>
                             </div>
                         </div>
-                        <a href="https://www.cn.ind.br" target="_blank" class="hero-portal">
+                        <a href="https://www.cn.ind.br" target="_blank" rel="noopener" class="hero-portal">
                             <span>Portal</span>
                             <i class="fa-solid fa-arrow-up-right-from-square"></i>
                         </a>
@@ -55,52 +56,241 @@
     </div>
 
     {% include 'core/partials/messages.html' %}
+
+    {# ===================== PANORAMA ===================== #}
+    <div class="row g-3 mb-3">
+        <div class="col-xl-3 col-md-6">
+            <div class="home-kpi" style="--kc: #0b3882;">
+                <span class="home-kpi-ico"><i class="fa-solid fa-gears"></i></span>
+                <div>
+                    <div class="home-kpi-label">OPs em produção</div>
+                    <div class="home-kpi-valor">{{ panorama.ops_ativas|numero }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="home-kpi" style="--kc: #d97706;">
+                <span class="home-kpi-ico"><i class="fa-solid fa-weight-hanging"></i></span>
+                <div>
+                    <div class="home-kpi-label">Peso em produção</div>
+                    <div class="home-kpi-valor">{{ panorama.peso_em_producao|numero }}<small>kg</small></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="home-kpi" style="--kc: #16a34a;">
+                <span class="home-kpi-ico"><i class="fa-solid fa-circle-check"></i></span>
+                <div>
+                    <div class="home-kpi-label">Concluídas no mês</div>
+                    <div class="home-kpi-valor">{{ panorama.concluidas_mes|numero }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="home-kpi" style="--kc: #7c3aed;">
+                <span class="home-kpi-ico"><i class="fa-solid fa-diagram-project"></i></span>
+                <div>
+                    <div class="home-kpi-label">Setor mais carregado</div>
+                    <div class="home-kpi-valor home-kpi-texto">{{ panorama.maior_setor|default:'—' }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# ===================== GRÁFICO ===================== #}
+    <div class="home-chart mb-3">
+        <div class="home-chart-head">
+            <div>
+                <h2 class="home-chart-titulo"><i class="fa-solid fa-chart-simple"></i> OPs em produção por setor</h2>
+                <p class="home-chart-sub">Onde a fábrica está com trabalho agora — quantidade de OPs e peso parado no setor.</p>
+            </div>
+            <a href="{% url 'rastreio_producao' %}" class="home-chart-link">
+                Abrir rastreio <i class="fa-solid fa-arrow-right"></i>
+            </a>
+        </div>
+        <div class="home-chart-body">
+            {% if panorama.por_setor %}
+            <canvas id="graficoSetores" height="180"></canvas>
+            {% else %}
+            <p class="home-vazio"><i class="fa-solid fa-inbox"></i> Nenhuma OP em produção neste momento.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    {# ===================== ATALHOS ===================== #}
+    <div class="home-secao-topo">
+        <h2 class="home-secao-titulo">
+            <i class="fa-solid fa-table-cells-large"></i> Atalhos das rotinas
+            <span class="home-secao-conta">{{ rotinas_liberadas }}</span>
+        </h2>
+        <div class="home-acoes">
+            <div class="home-busca">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="homeBusca" placeholder="Buscar rotina..." autocomplete="off" oninput="filtrarHome(this.value)">
+            </div>
+            <button type="button" class="home-btn-grupos" onclick="alternarTodosGrupos(this)">
+                <i class="fa-solid fa-chevron-down"></i> <span>Abrir todos</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="home-grupos">
+        {% for grupo in grupos_menu %}
+        <div class="home-grupo" data-grupo style="--gc: {{ grupo.cor }};">
+            <button type="button" class="home-grupo-cabecalho" onclick="alternarGrupo(this)" aria-expanded="false">
+                <span class="home-grupo-nome"><i class="fa-solid {{ grupo.icone }}"></i> {{ grupo.nome }}</span>
+                <span class="home-grupo-conta">{{ grupo.itens|length }}</span>
+                <i class="fa-solid fa-chevron-down home-grupo-seta"></i>
+            </button>
+            <div class="home-grupo-corpo">
+                <div>
+                    <div class="home-grid">
+                        {% for item in grupo.itens %}
+                        <a class="home-card" href="{% url item.url %}"
+                           data-busca="{{ item.titulo|lower }} {{ grupo.nome|lower }} {{ item.descricao|lower }}"
+                           title="{{ item.descricao }}" style="--qc: {{ item.cor }};">
+                            <span class="home-card-icone"><i class="fa-solid {{ item.icone }}"></i></span>
+                            <span class="home-card-titulo">{{ item.titulo }}</span>
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <p class="home-vazio"><i class="fa-solid fa-lock"></i> Nenhuma rotina liberada para o seu usuário.</p>
+        {% endfor %}
+
+        <p class="home-vazio" id="homeVazio" style="display: none;">
+            <i class="fa-solid fa-magnifying-glass"></i> Nenhuma rotina encontrada para essa busca.
+        </p>
+    </div>
 </div>
 
 <style>
-/* ===================== HERO (compacto) ===================== */
-.hero-card {
-    background: linear-gradient(135deg, var(--cv-blue) 0%, #031330 100%);
-    border-radius: 14px;
-    border: 1px solid var(--cv-line) !important;
-    color: #fff;
+/* ===================== HERO ===================== */
+/* !important porque o glass.css aplica fundo de vidro em .card; sem isso o
+   cartao fica CLARO no tema claro e o texto branco desaparece. */
+.hero-card.card {
+    background: linear-gradient(135deg, #0b3882 0%, #10357a 45%, #031330 100%) !important;
+    border-radius: 16px;
+    border: 0 !important;
+    color: #ffffff;
+    box-shadow: 0 18px 40px -30px rgba(3, 19, 48, .9);
+}
+.hero-glow {
+    position: absolute; inset: -40% -10% auto auto;
+    width: 420px; height: 420px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(147, 197, 253, .35) 0%, transparent 62%);
+    pointer-events: none;
 }
 .hero-eyebrow {
-    font-size: .68rem; letter-spacing: 1.4px; text-transform: uppercase;
-    color: rgba(255, 255, 255, .7); margin-bottom: 4px;
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: .66rem; letter-spacing: 1.4px; text-transform: uppercase;
+    color: rgba(255, 255, 255, .78); margin-bottom: 8px; font-weight: 700;
 }
-.hero-eyebrow i { color: #93c5fd; margin-right: 4px; }
+.hero-eyebrow-ico {
+    width: 26px; height: 26px; border-radius: 8px;
+    display: inline-grid; place-items: center;
+    background: rgba(255, 255, 255, .14);
+    border: 1px solid rgba(255, 255, 255, .22);
+    color: #ffffff; font-size: .74rem;
+}
 .hero-titulo {
-    font-size: 1.5rem; font-weight: 800; letter-spacing: 1.2px;
-    margin: 0 0 5px; color: #fff;
+    font-size: clamp(1.25rem, 2.2vw, 1.6rem); font-weight: 800; letter-spacing: 1px;
+    margin: 0 0 6px; color: #ffffff;
 }
 .hero-titulo span { color: #93c5fd; font-weight: 300; }
 .hero-texto {
-    font-size: .8rem; line-height: 1.45; max-width: 620px;
-    color: rgba(255, 255, 255, .85); margin: 0;
+    font-size: .82rem; line-height: 1.5; max-width: 620px;
+    color: rgba(255, 255, 255, .88); margin: 0;
 }
 .hero-data { display: flex; align-items: center; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .hero-data-item {
     display: flex; align-items: center; gap: 8px;
-    background: rgba(255, 255, 255, .15);
-    border: 1px solid rgba(255, 255, 255, .2);
-    border-radius: 10px; padding: 6px 12px;
+    background: rgba(255, 255, 255, .12);
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 11px; padding: 7px 12px;
 }
 .hero-data-item > i { color: #93c5fd; font-size: .85rem; }
-.hero-data-valor { font-size: .8rem; font-weight: 700; line-height: 1.1; color: #fff; }
-.hero-data-label { font-size: .56rem; text-transform: uppercase; letter-spacing: .5px; color: rgba(255, 255, 255, .7); }
+.hero-data-valor { font-size: .82rem; font-weight: 700; line-height: 1.1; color: #ffffff; }
+.hero-data-label { font-size: .55rem; text-transform: uppercase; letter-spacing: .5px; color: rgba(255, 255, 255, .7); }
 .hero-portal {
     display: inline-flex; align-items: center; gap: 7px;
-    background: #fff; color: #0b3882;
-    font-size: .76rem; font-weight: 700; letter-spacing: .4px;
-    padding: 9px 17px; border-radius: 999px;
+    background: #ffffff; color: #0b3882 !important;
+    font-size: .76rem; font-weight: 800; letter-spacing: .4px;
+    padding: 10px 18px; border-radius: 999px;
     text-decoration: none; white-space: nowrap;
-    transition: transform .2s ease;
+    transition: transform .18s ease, box-shadow .18s ease;
+    box-shadow: 0 8px 18px -12px rgba(0, 0, 0, .5);
 }
-.hero-portal:hover { transform: translateY(-2px); color: #0b3882; }
-.hero-portal i { font-size: .66rem; }
+.hero-portal:hover { transform: translateY(-2px); box-shadow: 0 12px 22px -14px rgba(0, 0, 0, .6); }
+.hero-portal i { font-size: .64rem; }
 
-/* ===================== TOPO DA SECAO ===================== */
+/* ===================== KPIs ===================== */
+.home-kpi {
+    display: flex; align-items: center; gap: 12px;
+    height: 100%;
+    padding: 13px 15px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--kc) 22%, var(--cv-line));
+    background:
+        radial-gradient(120% 120% at 100% 0%,
+            color-mix(in srgb, var(--kc) 14%, transparent) 0%, transparent 58%),
+        var(--cv-surface);
+    box-shadow: 0 10px 24px -22px rgba(15, 23, 42, .5);
+    transition: transform .16s ease, border-color .16s ease;
+}
+.home-kpi:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--kc) 45%, var(--cv-line)); }
+.home-kpi-ico {
+    width: 38px; height: 38px; flex: 0 0 38px; border-radius: 11px;
+    display: grid; place-items: center; font-size: .92rem;
+    color: var(--kc);
+    background: color-mix(in srgb, var(--kc) 14%, transparent);
+}
+.home-kpi-label {
+    font-size: .64rem; font-weight: 800; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--cv-text-muted);
+}
+.home-kpi-valor {
+    font-size: 1.35rem; font-weight: 900; line-height: 1.15;
+    color: var(--cv-text); font-variant-numeric: tabular-nums;
+}
+.home-kpi-valor small { font-size: .62rem; font-weight: 700; color: var(--cv-text-muted); margin-left: 3px; }
+.home-kpi-texto { font-size: 1rem; font-weight: 800; }
+
+/* ===================== GRÁFICO ===================== */
+.home-chart {
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--cv-text) 9%, transparent);
+    background: var(--cv-surface);
+    box-shadow: 0 12px 28px -24px rgba(15, 23, 42, .45);
+    padding: .95rem 1.1rem 1rem;
+}
+.home-chart-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: .6rem;
+}
+.home-chart-titulo {
+    display: flex; align-items: center; gap: 8px;
+    font-size: .84rem; font-weight: 800; margin: 0 0 2px;
+}
+.home-chart-titulo i {
+    width: 24px; height: 24px; border-radius: 7px; display: inline-grid; place-items: center;
+    background: color-mix(in srgb, var(--cv-blue) 12%, transparent);
+    color: var(--cv-blue); font-size: .68rem;
+}
+.home-chart-sub { font-size: .72rem; color: var(--cv-text-muted); margin: 0; }
+.home-chart-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: .74rem; font-weight: 700; color: var(--cv-blue);
+    text-decoration: none; white-space: nowrap;
+}
+.home-chart-link:hover { color: var(--cv-blue); text-decoration: underline; }
+[data-bs-theme="dark"] .home-chart-link { color: #58a6ff; }
+.home-chart-body { position: relative; height: 210px; }
+
+/* ===================== ATALHOS ===================== */
 .home-secao-topo {
     display: flex; align-items: center; justify-content: space-between;
     gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
@@ -124,7 +314,7 @@
     color: var(--cv-text-muted); font-size: .76rem; pointer-events: none;
 }
 .home-busca input {
-    width: 100%; padding: 6px 11px 6px 31px;
+    width: 100%; padding: 7px 11px 7px 31px;
     border: 1px solid var(--cv-line); border-radius: 8px;
     background: var(--cv-surface); color: var(--cv-text); font-size: .8rem;
 }
@@ -134,15 +324,14 @@
 }
 .home-btn-grupos {
     display: inline-flex; align-items: center; gap: 6px;
-    font-size: .74rem; font-weight: 600;
-    padding: 6px 12px; border-radius: 8px;
+    font-size: .74rem; font-weight: 700;
+    padding: 7px 12px; border-radius: 8px;
     border: 1px solid var(--cv-line); background: var(--cv-surface);
     color: var(--cv-text-muted); cursor: pointer;
     transition: border-color .15s ease, color .15s ease;
 }
 .home-btn-grupos:hover { border-color: var(--cv-blue); color: var(--cv-blue); }
 
-/* ===================== GRUPOS COLAPSAVEIS ===================== */
 .home-grupos { display: flex; flex-direction: column; gap: 8px; }
 .home-grupo {
     border: 1px solid var(--cv-line);
@@ -174,18 +363,13 @@
     transition: transform .22s ease;
 }
 .home-grupo.aberto .home-grupo-seta { transform: rotate(180deg); }
-
-.home-grupo-corpo {
-    display: grid; grid-template-rows: 0fr;
-    transition: grid-template-rows .24s ease;
-}
+.home-grupo-corpo { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .24s ease; }
 .home-grupo.aberto .home-grupo-corpo { grid-template-rows: 1fr; }
 .home-grupo-corpo > * { overflow: hidden; }
 
-/* ===================== CARD COMPACTO ===================== */
 .home-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
     gap: 7px;
     padding: 0 12px 12px;
 }
@@ -196,12 +380,11 @@
     border-radius: 9px;
     background: var(--cv-surface);
     text-decoration: none; color: inherit;
-    /* so transform: GPU, sem repaint */
     transition: transform .16s ease, border-color .16s ease;
 }
 .home-card:hover {
     transform: translateX(3px);
-    border-color: var(--cv-blue);
+    border-color: color-mix(in srgb, var(--qc, var(--cv-blue)) 55%, var(--cv-line));
     color: inherit;
 }
 .home-card-icone {
@@ -220,7 +403,7 @@
 
 .home-vazio {
     text-align: center; color: var(--cv-text-muted);
-    padding: 28px 0; margin: 0; font-size: .86rem;
+    padding: 26px 0; margin: 0; font-size: .86rem;
 }
 .home-vazio i { display: block; font-size: 1.6rem; opacity: .4; margin-bottom: 6px; }
 
@@ -231,6 +414,107 @@
     .home-grid { grid-template-columns: 1fr; }
 }
 </style>
+
+{% if panorama.por_setor %}
+{{ panorama.por_setor|json_script:"dadosSetores" }}
+<script src="{% static 'js/chart.umd.min.js' %}"></script>
+<script>
+(function () {
+    'use strict';
+    const dados = JSON.parse(document.getElementById('dadosSetores').textContent);
+    const canvas = document.getElementById('graficoSetores');
+    if (!canvas || !window.Chart) return;
+
+    function corTexto() {
+        return document.documentElement.getAttribute('data-bs-theme') === 'dark' ? '#cbd5e1' : '#475569';
+    }
+    const CORES = ['#0b3882', '#3b82f6', '#0891b2', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#db2777'];
+
+    Chart.defaults.font.family = "'Nunito', 'Segoe UI', sans-serif";
+    Chart.defaults.font.size = 11;
+
+    const rotulos = {
+        id: 'rotulos',
+        afterDatasetsDraw(chart) {
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || !meta.data) return;
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.font = "700 10px 'Nunito', sans-serif";
+            ctx.fillStyle = corTexto();
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            meta.data.forEach(function (el, i) {
+                const v = chart.data.datasets[0].data[i];
+                if (!v) return;
+                ctx.fillText(String(v) + ' OP' + (v === 1 ? '' : 's'), el.x + 6, el.y);
+            });
+            ctx.restore();
+        },
+    };
+
+    const grafico = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: dados.map(d => d.nome),
+            datasets: [{
+                data: dados.map(d => d.quantidade),
+                pesos: dados.map(d => d.peso),
+                backgroundColor: dados.map((_, i) => CORES[i % CORES.length] + 'd9'),
+                hoverBackgroundColor: dados.map((_, i) => CORES[i % CORES.length]),
+                borderRadius: 7,
+                borderSkipped: false,
+                maxBarThickness: 24,
+                categoryPercentage: 0.8,
+                barPercentage: 0.82,
+            }],
+        },
+        plugins: [rotulos],
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 600, easing: 'easeOutQuart' },
+            layout: { padding: { top: 4, right: 70, left: 0, bottom: 0 } },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: 'rgba(15,23,42,0.95)',
+                    titleColor: '#f8fafc', bodyColor: '#e2e8f0',
+                    padding: 10, cornerRadius: 10, displayColors: false,
+                    callbacks: {
+                        label: function (ctx) {
+                            const kg = ctx.dataset.pesos[ctx.dataIndex] || 0;
+                            const fmt = kg.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+                            return ' ' + fmt + ' kg parados no setor';
+                        },
+                    },
+                },
+            },
+            scales: {
+                x: {
+                    beginAtZero: true,
+                    border: { display: false },
+                    grid: { color: 'rgba(100,116,139,0.14)', drawTicks: false, borderDash: [4, 4] },
+                    ticks: { color: corTexto(), precision: 0, padding: 6, maxTicksLimit: 5 },
+                },
+                y: {
+                    border: { display: false },
+                    grid: { display: false },
+                    ticks: { color: corTexto(), font: { size: 10 }, maxRotation: 0, minRotation: 0 },
+                },
+            },
+        },
+    });
+
+    new MutationObserver(function () {
+        grafico.options.scales.x.ticks.color = corTexto();
+        grafico.options.scales.y.ticks.color = corTexto();
+        grafico.update('none');
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+})();
+</script>
+{% endif %}
 
 <script>
 // ===================== RELOGIO =====================
@@ -252,16 +536,20 @@ function atualizarRelogio() {
 
 // ===================== GRUPOS =====================
 function alternarGrupo(btn) {
-    btn.closest('.home-grupo').classList.toggle('aberto');
+    const grupo = btn.closest('.home-grupo');
+    grupo.classList.toggle('aberto');
+    btn.setAttribute('aria-expanded', String(grupo.classList.contains('aberto')));
 }
 
 function alternarTodosGrupos(btn) {
     const grupos = document.querySelectorAll('.home-grupo');
-    // Se a maioria esta fechada, abre todas; senao fecha todas.
     const abertos = document.querySelectorAll('.home-grupo.aberto').length;
     const abrir = abertos < grupos.length;
-
-    grupos.forEach(function (g) { g.classList.toggle('aberto', abrir); });
+    grupos.forEach(function (g) {
+        g.classList.toggle('aberto', abrir);
+        const cab = g.querySelector('.home-grupo-cabecalho');
+        if (cab) cab.setAttribute('aria-expanded', String(abrir));
+    });
     btn.querySelector('span').textContent = abrir ? 'Fechar todos' : 'Abrir todos';
 }
 
@@ -279,7 +567,6 @@ function filtrarHome(termo) {
             if (mostra) visiveis++;
         });
         grupo.style.display = visiveis > 0 ? '' : 'none';
-        // Com filtro ativo, abre os grupos com resultado
         if (termo) grupo.classList.toggle('aberto', visiveis > 0);
         total += visiveis;
     });
@@ -292,10 +579,13 @@ document.addEventListener('DOMContentLoaded', function () {
     atualizarRelogio();
     setInterval(atualizarRelogio, 60000);
 
-    // Abre o primeiro grupo por padrao: o usuario ve que ha conteudo e
-    // tem um ponto de partida, sem a pagina vir toda aberta.
+    // Abre o primeiro grupo por padrao.
     const primeiro = document.querySelector('.home-grupo');
-    if (primeiro) primeiro.classList.add('aberto');
+    if (primeiro) {
+        primeiro.classList.add('aberto');
+        const cab = primeiro.querySelector('.home-grupo-cabecalho');
+        if (cab) cab.setAttribute('aria-expanded', 'true');
+    }
 });
 </script>
 {% endblock %}

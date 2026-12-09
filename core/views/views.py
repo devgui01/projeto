@@ -207,6 +207,49 @@ def menu_principal(request):
         'grupos_menu': grupos_menu,
         'rotinas_liberadas': sum(len(g['itens']) for g in grupos_menu),
     }
+
+    # ------------------------------------------------------------------
+    # Panorama do inicio: OPs em producao por setor + numeros do mes.
+    # Fonte: rastreio (mesma verdade da rotina de Rastreio de Producao).
+    # ------------------------------------------------------------------
+    from datetime import date as _date
+
+    from core.models import ObraOP, RastreioOP
+
+    ativos = list(RastreioOP.objects.exclude(status='CONCLUIDA'))
+    pesos = dict(
+        ObraOP.objects.filter(pk__in=[r.op_id for r in ativos])
+        .values_list('pk', 'peso')
+    )
+
+    por_setor = {}
+    peso_em_producao = 0.0
+    for r in ativos:
+        nome = r.setor_atual_nome or 'Aguardando início'
+        peso = float(pesos.get(r.op_id) or 0)
+        peso_em_producao += peso
+        item = por_setor.setdefault(nome, {'nome': nome, 'quantidade': 0, 'peso': 0.0})
+        item['quantidade'] += 1
+        item['peso'] += peso
+
+    serie_setores = sorted(por_setor.values(), key=lambda x: -x['quantidade'])
+    for item in serie_setores:
+        item['peso'] = round(item['peso'], 1)
+
+    hoje = _date.today()
+    inicio_mes = hoje.replace(day=1)
+    concluidas_mes = RastreioOP.objects.filter(
+        status='CONCLUIDA', atualizado_em__date__gte=inicio_mes,
+        atualizado_em__date__lte=hoje,
+    ).count()
+
+    context['panorama'] = {
+        'ops_ativas': len(ativos),
+        'peso_em_producao': round(peso_em_producao, 1),
+        'concluidas_mes': concluidas_mes,
+        'por_setor': serie_setores,
+        'maior_setor': serie_setores[0]['nome'] if serie_setores else '',
+    }
     return render(request, "core/menu.html", context)
 
 
