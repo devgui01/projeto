@@ -120,7 +120,7 @@ ROTINAS_PADRAO = [
         ('029', 'Etiqueta Vidro', 'etiqueta_vidro', 'ROTINA', 'INDUSTRIA'),
     ('030', 'Veículos / Frota', 'lista_veiculos', 'ROTINA', 'INDUSTRIA'),
     ('031', 'Etiqueta de Esquadria', 'etiqueta_esquadria', 'ROTINA', 'INDUSTRIA'),
-    ('032', 'Cronograma de Produção', 'cronograma_producao', 'ROTINA', 'INDUSTRIA'),
+    ('032', 'Apontamento de Produção', 'apontamento_producao', 'ROTINA', 'INDUSTRIA'),
 ]
 
 # Rotinas descontinuadas — removidas do menu e da tela de permissões.

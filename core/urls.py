@@ -38,9 +38,9 @@ from core.views.grafico_frete import grafico_custo_frete
 from core.views.op_manual import nova_op_manual, editar_op_manual
 from core.views.fechamento_mes import fechar_mes, baixar_backup
 from core.views.relatorio_mes import relatorio_mes_pdf
-from core.views.cronograma_producao import (
-    cronograma_producao,
-    cronograma_producao_pdf,
+from core.views.apontamento_producao import (
+    apontamento_producao,
+    apontamento_producao_pdf,
 )
 from core.views.ordem_producao import (
     barcode_item,
@@ -261,10 +261,15 @@ urlpatterns = [
          name='lista_movimentos_hist'),
 
     # RELATORIOS
-    path('industria/relatorios/cronograma-producao/', cronograma_producao,
-         name='cronograma_producao'),
-    path('industria/relatorios/cronograma-producao/pdf/', cronograma_producao_pdf,
-         name='cronograma_producao_pdf'),
+    path('industria/relatorios/apontamento-producao/', apontamento_producao,
+         name='apontamento_producao'),
+    path('industria/relatorios/apontamento-producao/pdf/', apontamento_producao_pdf,
+         name='apontamento_producao_pdf'),
+    # atalhos antigos (nome anterior do relatorio) continuam funcionando
+    path('industria/relatorios/cronograma-producao/',
+         RedirectView.as_view(pattern_name='apontamento_producao', query_string=True, permanent=False)),
+    path('industria/relatorios/cronograma-producao/pdf/',
+         RedirectView.as_view(pattern_name='apontamento_producao_pdf', query_string=True, permanent=False)),
 
     # Custo de Produção
     path('industria/custos/', lista_custos, name='lista_custos'),

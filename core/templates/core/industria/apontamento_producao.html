@@ -167,21 +167,21 @@
     {% include 'core/partials/messages.html' %}
 
     {% url 'menu_principal' as url_inicio %}
-    {% include 'core/partials/page_header.html' with titulo="Cronograma de Produção" subtitulo="Selecione os clientes para ver todas as OPs em andamento e a programar." voltar_url=url_inicio %}
+    {% include 'core/partials/page_header.html' with titulo="Apontamento de Produção" subtitulo="Selecione os clientes para ver todas as OPs em andamento e a programar." voltar_url=url_inicio %}
 
     <div class="cr-print-header">
         <img src="{% static 'img/logo_semfundo.png' %}" alt="Casanova">
         <div>
-            <div class="cr-ph-titulo">CRONOGRAMA DE PRODUÇÃO</div>
+            <div class="cr-ph-titulo">APONTAMENTO DE PRODUÇÃO</div>
             <div class="cr-ph-sub">{{ selecionados|join:' · ' }}</div>
         </div>
         <div class="cr-ph-dir">
             <b>{% now "d/m/Y" %}</b><br>
-            Cronograma de produção · Casanova Esquadrias Prime
+            Apontamento de produção · Casanova Esquadrias Prime
         </div>
     </div>
 
-    <form method="GET" action="" id="formCronograma">
+    <form method="GET" action="" id="formApontamento">
         <div class="cr-filtro">
             <div class="cr-filtro-topo">
                 <div class="cr-filtro-titulo">
@@ -221,10 +221,10 @@
                 <span class="cr-espaco"></span>
                 {% if linhas %}
                 <a class="cr-btn cr-btn-neutro" target="_blank" rel="noopener"
-                   href="{% url 'cronograma_producao_pdf' %}?{{ querystring }}&inline=1">
+                   href="{% url 'apontamento_producao_pdf' %}?{{ querystring }}&inline=1">
                     <i class="fa-solid fa-print"></i> Imprimir (PDF)
                 </a>
-                <a class="cr-btn cr-btn-neutro" href="{% url 'cronograma_producao_pdf' %}?{{ querystring }}">
+                <a class="cr-btn cr-btn-neutro" href="{% url 'apontamento_producao_pdf' %}?{{ querystring }}">
                     <i class="fa-solid fa-file-arrow-down"></i> Baixar PDF
                 </a>
                 {% endif %}

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Relatório Cronograma de Produção — OPs de clientes selecionados.
+"""Relatório Apontamento de Produção — OPs de clientes selecionados.
 
 Duas saídas com o MESMO padrão visual dos relatórios Casanova (cabeçalho com
 logo, título azul, régua, rodapé com página):
@@ -7,7 +7,7 @@ logo, título azul, régua, rodapé com página):
 - PDF (reportlab) para imprimir/arquivar, gerado igual ao relatório mensal.
 
 A fonte é a ObraOP (cadastro/importação), não o rastreio: OP que ainda não
-começou também aparece (como "Não iniciada"), porque o cronograma precisa
+começou também aparece (como "Não iniciada"), porque o apontamento precisa
 mostrar o que está por vir.
 """
 import io
@@ -146,8 +146,8 @@ def _dados(selecionados):
 
 
 @login_required(login_url='login')
-@requer_rotina('cronograma_producao')
-def cronograma_producao(request):
+@requer_rotina('apontamento_producao')
+def apontamento_producao(request):
     clientes = _lista_clientes()
     selecionados = _selecionados_do_request(request, clientes)
     linhas, totais = _dados(selecionados)
@@ -162,14 +162,14 @@ def cronograma_producao(request):
         'por_status': totais['por_status'],
         'querystring': urlencode({'clientes': selecionados}, doseq=True),
     }
-    return render(request, 'core/industria/cronograma_producao.html', contexto)
+    return render(request, 'core/industria/apontamento_producao.html', contexto)
 
 
 # ---------------------------------------------------------------------------
 # PDF — mesmo padrão do relatório mensal (cabeçalho com logo, azul #0b3882)
 # ---------------------------------------------------------------------------
-def gerar_pdf_cronograma(selecionados, usuario=None):
-    """Gera o PDF do cronograma. Retorna (bytes, nome_arquivo)."""
+def gerar_pdf_apontamento(selecionados, usuario=None):
+    """Gera o PDF do apontamento. Retorna (bytes, nome_arquivo)."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -179,7 +179,7 @@ def gerar_pdf_cronograma(selecionados, usuario=None):
 
     linhas, totais = _dados(selecionados)
     hoje = date.today()
-    nome_arquivo = f'CRONOGRAMA_PRODUCAO_{hoje:%Y-%m-%d}.pdf'
+    nome_arquivo = f'APONTAMENTO_PRODUCAO_{hoje:%Y-%m-%d}.pdf'
 
     AZUL_C = colors.HexColor(AZUL)
     LINHA = colors.HexColor('#d7dee8')
@@ -225,7 +225,7 @@ def gerar_pdf_cronograma(selecionados, usuario=None):
                 pass
         canvas.setFillColor(AZUL_C)
         canvas.setFont('Helvetica-Bold', 13)
-        canvas.drawString(34 * mm, A4[1] - 11 * mm, 'CRONOGRAMA DE PRODUÇÃO')
+        canvas.drawString(34 * mm, A4[1] - 11 * mm, 'APONTAMENTO DE PRODUÇÃO')
         canvas.setFont('Helvetica', 9)
         canvas.setFillColor(colors.HexColor(CINZA_TXT))
         canvas.drawString(34 * mm, A4[1] - 15.5 * mm, clientes_txt)
@@ -235,7 +235,7 @@ def gerar_pdf_cronograma(selecionados, usuario=None):
         canvas.setFont('Helvetica', 7.5)
         canvas.setFillColor(colors.HexColor(CINZA_TXT))
         canvas.drawRightString(A4[0] - 13 * mm, A4[1] - 15.5 * mm,
-                               'Cronograma de produção · Casanova Esquadrias Prime')
+                               'Apontamento de produção · Casanova Esquadrias Prime')
         canvas.setStrokeColor(AZUL_C)
         canvas.setLineWidth(1.2)
         canvas.line(13 * mm, A4[1] - 21 * mm, A4[0] - 13 * mm, A4[1] - 21 * mm)
@@ -255,7 +255,7 @@ def gerar_pdf_cronograma(selecionados, usuario=None):
     buffer = io.BytesIO()
     doc = BaseDocTemplate(buffer, pagesize=A4, leftMargin=13 * mm, rightMargin=13 * mm,
                           topMargin=20 * mm, bottomMargin=15 * mm,
-                          title='Cronograma de Produção', author='Casanova Esquadrias')
+                          title='Apontamento de Produção', author='Casanova Esquadrias')
     doc.addPageTemplates([PageTemplate(id='p', frames=[
         Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id='f')], onPage=pagina)])
 
@@ -270,7 +270,7 @@ def gerar_pdf_cronograma(selecionados, usuario=None):
         return p
 
     el = []
-    el.append(Paragraph('Cronograma de Produção', st_titulo))
+    el.append(Paragraph('Apontamento de Produção', st_titulo))
     el.append(Paragraph(
         f'Clientes: {clientes_txt}  ·  emitido em {hoje:%d/%m/%Y}'
         + (f' por {usuario}' if usuario else '')
@@ -358,7 +358,7 @@ def gerar_pdf_cronograma(selecionados, usuario=None):
             ('LINEABOVE', (0, -1), (-1, -1), 0.8, AZUL_C),
         ]
     tabela.setStyle(TableStyle(estilo))
-    el.append(Paragraph('Cronograma por cliente', st_h))
+    el.append(Paragraph('Apontamento por cliente', st_h))
     el.append(tabela)
 
     if not linhas:
@@ -370,12 +370,12 @@ def gerar_pdf_cronograma(selecionados, usuario=None):
 
 
 @login_required(login_url='login')
-@requer_rotina('cronograma_producao')
-def cronograma_producao_pdf(request):
+@requer_rotina('apontamento_producao')
+def apontamento_producao_pdf(request):
     clientes = _lista_clientes()
     selecionados = _selecionados_do_request(request, clientes)
     usuario = request.user.get_full_name() or request.user.username
-    conteudo, nome = gerar_pdf_cronograma(selecionados, usuario)
+    conteudo, nome = gerar_pdf_apontamento(selecionados, usuario)
     inline = request.GET.get('inline') == '1'
     resposta = HttpResponse(conteudo, content_type='application/pdf')
     resposta['Content-Disposition'] = (
