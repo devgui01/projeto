@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block content %}
-<div class="container-fluid py-3 px-3">
+<div class="chat-wrap">
     <div class="chat-shell">
 
         <div class="chat-topo">
@@ -40,20 +40,26 @@
 </div>
 
 <style>
+.chat-wrap {
+    /* anula o p-4 do base.html: chat ocupa a area util inteira */
+    margin: -1.5rem;
+    height: 100vh;
+    display: flex;
+}
 .chat-shell {
     display: flex; flex-direction: column;
-    height: calc(100vh - 92px);
-    min-height: 460px;
-    border-radius: 16px;
-    border: 1px solid var(--cv-line);
+    flex: 1; min-width: 0; min-height: 0;
+    height: 100%;
+    border-radius: 0;
+    border: 0;
+    border-top: 1px solid var(--cv-line);
     background: var(--cv-surface);
     overflow: hidden;
-    box-shadow: 0 14px 34px -28px rgba(15, 23, 42, .55);
 }
 .chat-topo {
     display: flex; align-items: center; justify-content: space-between;
     gap: 12px; flex-wrap: wrap;
-    padding: .8rem 1.1rem;
+    padding: .85rem 1.4rem;
     border-bottom: 1px solid var(--cv-line);
     background: color-mix(in srgb, var(--cv-blue) 6%, var(--cv-surface));
 }
@@ -76,8 +82,8 @@
 .chat-status.off i { color: #dc2626; }
 
 .chat-msgs {
-    flex: 1; overflow-y: auto;
-    padding: .9rem 1rem 1rem;
+    flex: 1; min-height: 0; overflow-y: auto;
+    padding: 1rem 1.4rem 1.1rem;
     display: flex; flex-direction: column; gap: 6px;
     background:
         radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--cv-blue) 5%, transparent), transparent 38%),
@@ -94,17 +100,17 @@
     background: color-mix(in srgb, var(--cv-text) 7%, transparent);
     padding: 2px 10px; border-radius: 999px;
 }
-.chat-linha { display: flex; gap: 8px; align-items: flex-end; max-width: 78%; }
+.chat-linha { display: flex; gap: 9px; align-items: flex-end; max-width: 74%; }
 .chat-linha.minha { align-self: flex-end; flex-direction: row-reverse; }
 .chat-avatar {
-    width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%;
+    width: 32px; height: 32px; flex: 0 0 32px; border-radius: 50%;
     display: grid; place-items: center;
-    font-size: .62rem; font-weight: 800; color: #fff;
+    font-size: .68rem; font-weight: 800; color: #fff;
     background: var(--cv-blue);
 }
 .chat-linha.minha .chat-avatar { display: none; }
 .chat-balao {
-    padding: 7px 10px 6px;
+    padding: 8px 12px 7px;
     border-radius: 12px 12px 12px 4px;
     background: var(--cv-surface-2, color-mix(in srgb, var(--cv-text) 5%, var(--cv-surface)));
     border: 1px solid var(--cv-line);
@@ -127,24 +133,24 @@
     padding: 0 6px; border-radius: 999px;
     background: color-mix(in srgb, currentColor 16%, transparent);
 }
-.chat-balao-txt { font-size: .82rem; line-height: 1.42; white-space: pre-wrap; word-break: break-word; }
+.chat-balao-txt { font-size: .87rem; line-height: 1.48; white-space: pre-wrap; word-break: break-word; }
 .chat-hora { font-size: .55rem; opacity: .65; text-align: right; margin-top: 2px; }
 
 .chat-form {
-    display: flex; align-items: flex-end; gap: 8px;
-    padding: .65rem .8rem;
+    display: flex; align-items: flex-end; gap: 9px;
+    padding: .8rem 1.2rem;
     border-top: 1px solid var(--cv-line);
     background: var(--cv-surface);
 }
 .chat-input {
-    flex: 1; resize: none; max-height: 120px;
+    flex: 1; resize: none; max-height: 160px;
     border: 1px solid var(--cv-line); border-radius: 12px;
     background: var(--cv-surface); color: var(--cv-text);
-    padding: 9px 12px; font-size: .84rem; line-height: 1.4;
+    padding: 11px 14px; font-size: .88rem; line-height: 1.45;
 }
 .chat-input:focus { outline: none; border-color: var(--cv-blue); }
 .chat-enviar {
-    width: 42px; height: 42px; flex: 0 0 42px;
+    width: 46px; height: 46px; flex: 0 0 46px;
     border: 0; border-radius: 50%; cursor: pointer;
     background: #25d366; color: #04310f; font-size: .95rem;
     display: grid; place-items: center;
@@ -155,9 +161,15 @@
 .chat-erro {
     padding: 6px 12px 10px; font-size: .72rem; font-weight: 700; color: #dc2626;
 }
-@media (max-width: 767px) {
-    .chat-shell { height: calc(100vh - 76px); }
-    .chat-linha { max-width: 92%; }
+@media (max-width: 991px) {
+    .chat-wrap { margin: -1.5rem; height: 100dvh; }
+    .chat-msgs { padding: .8rem .9rem 1rem; }
+    .chat-form { padding: .6rem .7rem; }
+}
+@media (max-width: 575px) {
+    .chat-wrap { margin: -1rem; height: 100dvh; }
+    .chat-linha { max-width: 94%; }
+    .chat-topo { padding: .7rem .8rem; }
 }
 </style>
 
