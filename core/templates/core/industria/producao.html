@@ -290,7 +290,7 @@
     {% endif %}
 
     <!-- ===================== LEITURA ===================== -->
-    {% if pode_registrar and not precisa_mesa and not precisa_vidro and not precisa_quantidade_etiqueta %}
+    {% if pode_registrar and not precisa_mesa and not precisa_vidro and not precisa_quantidade_etiqueta and not precisa_observacao %}
     <section class="leitura">
         <div class="leitura-rotulo">
             <i class="fa-solid fa-barcode"></i> LEIA O CÓDIGO DA OP
@@ -363,14 +363,23 @@
     var DICA_PADRAO = 'Pode bipar ou digitar o código.';
     var ehToque = window.matchMedia('(pointer: coarse)').matches;
 
+    // Quando a tela esta numa PERGUNTA (mesa, vidro, quantidade, observacao),
+    // o campo de leitura nem existe. Nesses casos NAO pode roubar o foco:
+    // era isso que impedia digitar a observacao da Separacao.
+    var emPergunta = !campo || !!document.getElementById('formObservacao')
+        || !!document.querySelector('.form-qtd');
+
     function focarCampo() {
+        if (emPergunta) return;
         if (!ehToque && campo && document.activeElement !== campo) campo.focus();
     }
 
     focarCampo();
     document.addEventListener('click', function (e) {
-        var t = e.target.tagName;
-        if (t !== 'A' && t !== 'BUTTON' && t !== 'INPUT' && t !== 'SUMMARY') focarCampo();
+        if (emPergunta) return;
+        // Nao roubar o foco de quem clicou em campo, botao, link ou na area do formulario.
+        if (e.target.closest('a, button, input, textarea, select, summary, label, form')) return;
+        focarCampo();
     });
 
     // ENVIO AUTOMATICO ADAPTATIVO
