@@ -17,7 +17,15 @@
                     </p>
                 </div>
             </div>
-            <span class="chat-status" id="chatStatus"><i class="fa-solid fa-circle"></i> ao vivo</span>
+            <div class="chat-topo-acoes">
+                <span class="chat-status" id="chatStatus"><i class="fa-solid fa-circle"></i> ao vivo</span>
+                <button type="button" class="chat-btn" onclick="minimizarChat()" title="Minimizar para o chat flutuante">
+                    <i class="fa-solid fa-window-minimize"></i>
+                </button>
+                <button type="button" class="chat-btn chat-btn-fechar" onclick="fecharChat()" title="Fechar o chat">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
         </div>
 
         <div class="chat-msgs" id="chatMsgs">
@@ -77,6 +85,16 @@
     padding: 1px 7px; border-radius: 999px;
     color: var(--cv-blue); background: color-mix(in srgb, var(--cv-blue) 12%, transparent);
 }
+.chat-topo-acoes { display: flex; align-items: center; gap: 8px; }
+.chat-btn {
+    width: 30px; height: 30px; border-radius: 6px;
+    border: 1px solid var(--cv-line); background: var(--cv-surface);
+    color: var(--cv-text-muted); font-size: .74rem; cursor: pointer;
+    display: grid; place-items: center;
+    transition: border-color .15s ease, color .15s ease, background-color .15s ease;
+}
+.chat-btn:hover { border-color: var(--cv-blue); color: var(--cv-blue); }
+.chat-btn-fechar:hover { border-color: #dc2626; color: #dc2626; background: rgba(220, 38, 38, .06); }
 .chat-status { font-size: .64rem; font-weight: 700; color: var(--cv-text-muted); white-space: nowrap; }
 .chat-status i { font-size: .42rem; color: #16a34a; margin-right: 4px; vertical-align: middle; }
 .chat-status.off i { color: #dc2626; }
@@ -359,5 +377,22 @@
         if (!document.hidden) carregar(false);
     });
 })();
+</script>
+
+<script>
+// Tela cheia: voltar ao painel flutuante ou fechar de vez.
+function minimizarChat() {
+    try { localStorage.setItem('cv_chat_aberto', '1'); } catch (e) {}
+    if (document.referrer && window.history.length > 1) {
+        window.history.back();
+    } else {
+        window.location.href = "{% url 'menu_principal' %}";
+    }
+}
+
+function fecharChat() {
+    try { localStorage.setItem('cv_chat_aberto', '0'); } catch (e) {}
+    window.location.href = "{% url 'menu_principal' %}";
+}
 </script>
 {% endblock %}
