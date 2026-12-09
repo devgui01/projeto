@@ -465,38 +465,5 @@
 .sidebar-casanova .user-avatar-container,
 .sidebar-casanova .user-avatar-container::after { box-shadow: none !important; outline: none !important; }
 
-/* ===== Badge de mensagem nova no item Chat do menu ===== */
-.menu-item { position: relative; }
-.menu-chat-badge {
-    display: none;
-    position: absolute;
-    top: 7px;
-    right: 10px;
-    min-width: 17px;
-    height: 17px;
-    padding: 0 4px;
-    border-radius: 999px;
-    background: #dc2626;
-    color: #ffffff;
-    font-size: .66rem;
-    font-weight: 900;
-    line-height: 17px;
-    text-align: center;
-    box-shadow: 0 0 0 2px var(--cv-surface, #fff), 0 2px 6px rgba(220, 38, 38, .45);
-    animation: chatBadgePulse 1.6s ease-in-out infinite;
-}
-.menu-chat-badge.tem { display: inline-block; }
-.sidebar-section-toggle { position: relative; }
-.menu-chat-badge.topo {
-    position: static;
-    margin-left: 7px;
-    vertical-align: middle;
-    box-shadow: 0 0 0 2px var(--cv-surface, #fff);
-}
-.sidebar-casanova.sidebar-collapsed .menu-chat-badge {
-    top: 4px; right: 6px; min-width: 15px; height: 15px; line-height: 15px; font-size: .6rem;
-}
-@keyframes chatBadgePulse {
-    0%, 100% { transform: scale(1); box-shadow: 0 0 0 2px var(--cv-surface, #fff), 0 2px 6px rgba(220, 38, 38, .4); }
     50% { transform: scale(1.12); box-shadow: 0 0 0 2px var(--cv-surface, #fff), 0 2px 12px rgba(220, 38, 38, .75); }
 }

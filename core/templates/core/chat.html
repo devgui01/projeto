@@ -208,8 +208,6 @@
             localStorage.setItem('cv_chat_ultimo', String(ultimoId));
             localStorage.setItem('cv_chat_lido', String(ultimoId));
         } catch (e) { /* navegador sem storage */ }
-        const badge = document.getElementById('chatBadge');
-        if (badge) badge.classList.remove('tem');
     }
 
     function pertoDoFim() {

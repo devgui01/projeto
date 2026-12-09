@@ -84,7 +84,6 @@ SETORES_ROTINA = [
 ]
 
 ROTINAS_PADRAO = [
-    ('033', 'Chat', 'chat', 'ROTINA', 'GERAL'),
     ('008', 'Ordem de Produção (OP)', 'lista_ordem_producao', 'ROTINA', 'INDUSTRIA'),
     ('009', 'Rastreio de Produção', 'rastreio_producao', 'ROTINA', 'INDUSTRIA'),
     ('010', 'Produção', 'producao', 'ROTINA', 'INDUSTRIA'),

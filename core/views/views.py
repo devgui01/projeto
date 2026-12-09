@@ -130,7 +130,6 @@ def menu_principal(request):
         'funcionarios_por_setor': ('fa-people-group', '#7c3aed', 'Equipe agrupada por setor'),
         'lista_usuarios':       ('fa-users-gear', '#475569', 'Cadastro e permissões de acesso'),
         'lista_permissao':      ('fa-key', '#475569', 'Controle de rotinas por usuário'),
-        'chat':                 ('fa-comments', '#16a34a', 'Mural da fábrica: avisos e recados'),
     }
 
     # Grupos espelham EXATAMENTE o menu lateral (base.html). Se divergirem,
@@ -156,8 +155,6 @@ def menu_principal(request):
         ('PESSOAS', 'Pessoas', 'fa-users-gear', '#475569',
          ['lista_funcionarios', 'funcionarios_por_setor', 'lista_usuarios',
           'lista_permissao']),
-        # Chat é aberto a TODOS (não passa por permissão) — ver o laço abaixo.
-        ('COMUNICACAO', 'Comunicação', 'fa-comments', '#16a34a', ['chat']),
     ]
 
     # Nome amigavel por url_name: o nome no banco e generico ("PPCP"),
@@ -188,7 +185,7 @@ def menu_principal(request):
     for _cod, nome, icone, cor, urls in GRUPOS:
         itens = []
         for url_name in urls:
-            if url_name != 'chat' and url_name not in permitidas:
+            if url_name not in permitidas:
                 continue
             aparencia = APARENCIA.get(url_name)
             if not aparencia:

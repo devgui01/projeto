@@ -1,0 +1,452 @@
+{% comment %}
+Chat flutuante (estilo WhatsApp Web): botão redondo no canto, painel quadrado que
+pode ser arrastado pela barra de título e minimizado. Fora da página /chat/
+(que continua existindo como tela cheia).
+{% endcomment %}
+<style>
+/* ===== Botão flutuante ===== */
+.cw-fab {
+    position: fixed; right: 22px; bottom: 22px; z-index: 1055;
+    width: 56px; height: 56px; border-radius: 50%;
+    border: 0; cursor: pointer;
+    background: #16a34a; color: #fff; font-size: 1.35rem;
+    display: grid; place-items: center;
+    box-shadow: 0 10px 24px -10px rgba(22, 163, 74, .75), 0 2px 8px rgba(15, 23, 42, .2);
+    transition: transform .16s ease, filter .16s ease;
+}
+.cw-fab:hover { transform: translateY(-2px) scale(1.03); filter: brightness(1.05); }
+.cw-fab.ativo { background: #15803d; }
+.cw-badge {
+    display: none; position: absolute; top: -3px; right: -3px;
+    min-width: 20px; height: 20px; padding: 0 5px;
+    border-radius: 999px; background: #dc2626; color: #fff;
+    font-size: .72rem; font-weight: 900; line-height: 20px; text-align: center;
+    box-shadow: 0 0 0 2px #fff;
+}
+.cw-badge.tem { display: inline-block; animation: cwPulse 1.4s ease-in-out infinite; }
+@keyframes cwPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.15); }
+}
+
+/* ===== Painel ===== */
+.cw-panel {
+    position: fixed; right: 22px; bottom: 90px; z-index: 1056;
+    width: 372px; height: 520px; max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 110px);
+    display: flex; flex-direction: column;
+    border-radius: 16px; overflow: hidden;
+    background: var(--cv-surface, #fff);
+    border: 1px solid color-mix(in srgb, var(--cv-text, #0f172a) 14%, transparent);
+    box-shadow: 0 24px 60px -28px rgba(15, 23, 42, .55);
+    animation: cwIn .18s ease-out;
+}
+.cw-panel[hidden] { display: none; }
+@keyframes cwIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+
+.cw-head {
+    display: flex; align-items: center; gap: 9px;
+    padding: 9px 10px 9px 12px;
+    background: linear-gradient(135deg, #0b3882 0%, #10357a 100%);
+    color: #fff; cursor: grab; touch-action: none; user-select: none;
+}
+.cw-head.arrastando { cursor: grabbing; }
+.cw-head-ico {
+    width: 28px; height: 28px; flex: 0 0 28px; border-radius: 8px;
+    display: grid; place-items: center; font-size: .82rem;
+    background: rgba(255, 255, 255, .18);
+}
+.cw-head-txt { flex: 1; min-width: 0; }
+.cw-head-titulo { font-size: .84rem; font-weight: 800; line-height: 1.1; }
+.cw-head-sub { font-size: .62rem; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cw-head-btn {
+    width: 26px; height: 26px; flex: 0 0 26px;
+    border: 0; border-radius: 7px; cursor: pointer;
+    background: rgba(255, 255, 255, .14); color: #fff; font-size: .72rem;
+    display: grid; place-items: center;
+}
+.cw-head-btn:hover { background: rgba(255, 255, 255, .26); }
+
+.cw-msgs {
+    flex: 1; min-height: 0; overflow-y: auto;
+    padding: .7rem .75rem .8rem;
+    display: flex; flex-direction: column; gap: 5px;
+    background: var(--cv-surface, #fff);
+}
+.cw-vazio { margin: auto; text-align: center; color: var(--cv-text-muted, #64748b); font-size: .76rem; }
+.cw-vazio i { display: block; font-size: 1.5rem; opacity: .35; margin-bottom: 4px; }
+
+.cw-dia {
+    align-self: center; margin: 4px 0 1px;
+    font-size: .58rem; font-weight: 800; text-transform: uppercase; letter-spacing: .4px;
+    color: var(--cv-text-muted, #64748b);
+    background: color-mix(in srgb, var(--cv-text, #0f172a) 7%, transparent);
+    padding: 1px 8px; border-radius: 999px;
+}
+.cw-linha { display: flex; gap: 7px; align-items: flex-end; max-width: 88%; }
+.cw-linha.minha { align-self: flex-end; flex-direction: row-reverse; }
+.cw-av {
+    width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%; overflow: hidden;
+    display: grid; place-items: center; font-size: .58rem; font-weight: 800; color: #fff;
+    background: #0b3882;
+}
+.cw-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cw-balao {
+    padding: 6px 9px 5px; border-radius: 10px 10px 10px 3px;
+    background: var(--cv-surface-2, color-mix(in srgb, var(--cv-text, #0f172a) 5%, var(--cv-surface, #fff)));
+    border: 1px solid color-mix(in srgb, var(--cv-text, #0f172a) 10%, transparent);
+    min-width: 74px;
+}
+.cw-linha.minha .cw-balao { border-radius: 10px 10px 3px 10px; background: #0b6b3a; border-color: #0a5f34; color: #eafff2; }
+.cw-autor { font-size: .7rem; font-weight: 800; color: var(--cv-blue, #0b3882); display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.cw-linha.minha .cw-autor { color: #b9f6ce; }
+.cw-setor { font-size: .54rem; font-weight: 800; text-transform: uppercase; letter-spacing: .3px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, currentColor 15%, transparent); }
+.cw-txt { font-size: .8rem; line-height: 1.4; white-space: pre-wrap; word-break: break-word; }
+.cw-hora { font-size: .55rem; opacity: .65; text-align: right; margin-top: 1px; }
+
+.cw-form { display: flex; align-items: flex-end; gap: 6px; padding: 7px 8px; border-top: 1px solid color-mix(in srgb, var(--cv-text, #0f172a) 10%, transparent); }
+.cw-input {
+    flex: 1; resize: none; max-height: 90px;
+    border: 1px solid color-mix(in srgb, var(--cv-text, #0f172a) 14%, transparent);
+    border-radius: 10px; padding: 7px 10px; font-size: .8rem; line-height: 1.35;
+    background: var(--cv-surface, #fff); color: var(--cv-text, #0f172a);
+}
+.cw-input:focus { outline: none; border-color: #16a34a; }
+.cw-enviar {
+    width: 36px; height: 36px; flex: 0 0 36px; border: 0; border-radius: 50%;
+    background: #25d366; color: #04310f; font-size: .82rem; cursor: pointer;
+    display: grid; place-items: center;
+}
+.cw-enviar:disabled { opacity: .55; cursor: default; }
+.cw-erro { padding: 0 10px 7px; font-size: .68rem; font-weight: 700; color: #dc2626; }
+
+@media (max-width: 575px) {
+    .cw-panel {
+        right: 8px; left: 8px !important; bottom: 8px !important; top: auto !important;
+        width: auto; height: 72vh; max-height: 72vh;
+    }
+    .cw-fab { right: 14px; bottom: 14px; }
+}
+</style>
+
+<button type="button" class="cw-fab" id="cwFab" title="Chat da fábrica" aria-label="Abrir chat">
+    <i class="fa-solid fa-comments"></i>
+    <span class="cw-badge" id="cwBadge">!</span>
+</button>
+
+<div class="cw-panel" id="cwPanel" hidden>
+    <div class="cw-head" id="cwHead" title="Arraste para mover">
+        <span class="cw-head-ico"><i class="fa-solid fa-comments"></i></span>
+        <div class="cw-head-txt">
+            <div class="cw-head-titulo">Chat da fábrica</div>
+            <div class="cw-head-sub" id="cwSub">Todos os setores</div>
+        </div>
+        <a class="cw-head-btn" href="{% url 'chat' %}" title="Abrir em tela cheia"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></a>
+        <button type="button" class="cw-head-btn" id="cwFechar" title="Minimizar"><i class="fa-solid fa-minus"></i></button>
+    </div>
+
+    <div class="cw-msgs" id="cwMsgs">
+        <div class="cw-vazio" id="cwVazio"><i class="fa-regular fa-comments"></i>Nenhuma mensagem ainda.</div>
+    </div>
+
+    <form class="cw-form" id="cwForm" autocomplete="off">
+        {% csrf_token %}
+        <textarea class="cw-input" id="cwTexto" rows="1" maxlength="2000" placeholder="Escreva uma mensagem..."></textarea>
+        <button type="submit" class="cw-enviar" id="cwEnviar" title="Enviar"><i class="fa-solid fa-paper-plane"></i></button>
+    </form>
+    <div class="cw-erro" id="cwErro" style="display:none;"></div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    if (/^\/chat\/?$/.test(window.location.pathname)) return; // tela cheia tem o proprio chat
+
+    var URL_MSGS = "{% url 'chat_mensagens' %}";
+    var FAB = document.getElementById('cwFab');
+    var PANEL = document.getElementById('cwPanel');
+    var HEAD = document.getElementById('cwHead');
+    var MSGS = document.getElementById('cwMsgs');
+    var VAZIO = document.getElementById('cwVazio');
+    var FORM = document.getElementById('cwForm');
+    var TEXTO = document.getElementById('cwTexto');
+    var ENVIAR = document.getElementById('cwEnviar');
+    var ERRO = document.getElementById('cwErro');
+    var BADGE = document.getElementById('cwBadge');
+    var SUB = document.getElementById('cwSub');
+    var CSRF = FORM.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    var K_ULTIMO = 'cv_chat_ultimo', K_LIDO = 'cv_chat_lido';
+    var K_POS = 'cv_chat_pos', K_ABERTO = 'cv_chat_aberto';
+
+    var ultimo = parseInt(localStorage.getItem(K_ULTIMO) || '0', 10) || 0;
+    var lido = parseInt(localStorage.getItem(K_LIDO) || '0', 10) || 0;
+    var primeiraCarga = (ultimo === 0);
+    var ultimaData = '';
+    var enviando = false;
+    var aberto = localStorage.getItem(K_ABERTO) === '1';
+    var ctxAudio = null;
+
+    /* ---------- som ---------- */
+    function contexto() {
+        if (ctxAudio) return ctxAudio;
+        try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) ctxAudio = new AC();
+        } catch (e) { ctxAudio = null; }
+        return ctxAudio;
+    }
+    function liberar() { var a = contexto(); if (a && a.state === 'suspended') a.resume().catch(function () {}); }
+    document.addEventListener('pointerdown', liberar, { once: true });
+    document.addEventListener('keydown', liberar, { once: true });
+
+    function tocarSom() {
+        var a = contexto(); if (!a) return;
+        if (a.state === 'suspended') a.resume().catch(function () {});
+        var t = a.currentTime + 0.02;
+        [[987, 0.00, 0.075], [1319, 0.085, 0.13]].forEach(function (n) {
+            var o = a.createOscillator(), g = a.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(n[0], t + n[1]);
+            g.gain.setValueAtTime(0.0001, t + n[1]);
+            g.gain.exponentialRampToValueAtTime(0.2, t + n[1] + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + n[1] + n[2]);
+            o.connect(g); g.connect(a.destination);
+            o.start(t + n[1]); o.stop(t + n[1] + n[2] + 0.03);
+        });
+    }
+
+    /* ---------- estado ---------- */
+    function pintar(qtd) {
+        var tem = qtd > 0;
+        BADGE.textContent = '!';
+        BADGE.classList.toggle('tem', tem);
+        BADGE.title = tem ? (qtd === 1 ? '1 mensagem nova' : qtd + ' mensagens novas') : '';
+    }
+    function guardarUltimo(id) {
+        if (id > ultimo) { ultimo = id; localStorage.setItem(K_ULTIMO, String(ultimo)); }
+    }
+    function marcarLido() {
+        lido = Math.max(lido, ultimo);
+        localStorage.setItem(K_LIDO, String(lido));
+        pintar('');
+    }
+
+    /* ---------- render ---------- */
+    var CORES = ['#0b3882', '#7c3aed', '#0891b2', '#b45309', '#be123c', '#15803d'];
+    function cor(nome) {
+        var h = 0;
+        for (var i = 0; i < nome.length; i++) h = (h * 31 + nome.charCodeAt(i)) % 9973;
+        return CORES[h % CORES.length];
+    }
+    function iniciais(nome) {
+        return nome.trim().split(/\s+/).slice(0, 2).map(function (p) { return p[0]; }).join('').toUpperCase();
+    }
+    function pertoDoFim() { return MSGS.scrollHeight - MSGS.scrollTop - MSGS.clientHeight < 80; }
+    function rolarFim() { MSGS.scrollTop = MSGS.scrollHeight; }
+
+    function adicionar(m) {
+        if (MSGS.querySelector('[data-id="' + m.id + '"]')) return;
+        if (m.data !== ultimaData) {
+            ultimaData = m.data;
+            var dia = document.createElement('div');
+            dia.className = 'cw-dia';
+            dia.textContent = m.data;
+            MSGS.appendChild(dia);
+        }
+        var linha = document.createElement('div');
+        linha.className = 'cw-linha' + (m.meu ? ' minha' : '');
+        linha.dataset.id = m.id;
+
+        var av = document.createElement('span');
+        av.className = 'cw-av';
+        if (m.foto) {
+            var img = document.createElement('img');
+            img.src = m.foto; img.alt = m.autor; img.loading = 'lazy';
+            av.appendChild(img);
+        } else {
+            av.textContent = iniciais(m.autor);
+            av.style.background = cor(m.autor);
+        }
+        linha.appendChild(av);
+
+        var balao = document.createElement('div');
+        balao.className = 'cw-balao';
+        if (!m.meu) {
+            var autor = document.createElement('div');
+            autor.className = 'cw-autor';
+            autor.textContent = m.autor;
+            if (m.setor) {
+                var s = document.createElement('span');
+                s.className = 'cw-setor';
+                s.textContent = m.setor;
+                autor.appendChild(s);
+            }
+            balao.appendChild(autor);
+        }
+        var txt = document.createElement('div');
+        txt.className = 'cw-txt';
+        txt.textContent = m.texto;
+        balao.appendChild(txt);
+        var hora = document.createElement('div');
+        hora.className = 'cw-hora';
+        hora.textContent = m.hora;
+        balao.appendChild(hora);
+        linha.appendChild(balao);
+
+        MSGS.appendChild(linha);
+        if (VAZIO) VAZIO.style.display = 'none';
+        guardarUltimo(m.id);
+    }
+
+    /* ---------- painel ---------- */
+    function posicionarInicial() {
+        var p = localStorage.getItem(K_POS);
+        if (!p) return;
+        try {
+            var d = JSON.parse(p);
+            PANEL.style.left = d.left + 'px';
+            PANEL.style.top = d.top + 'px';
+            PANEL.style.right = 'auto';
+            PANEL.style.bottom = 'auto';
+        } catch (e) { /* ignora */ }
+    }
+
+    function abrir() {
+        aberto = true;
+        localStorage.setItem(K_ABERTO, '1');
+        PANEL.hidden = false;
+        FAB.classList.add('ativo');
+        posicionarInicial();
+        carregar(true);
+        setTimeout(function () { TEXTO.focus(); }, 120);
+    }
+    function fechar() {
+        aberto = false;
+        localStorage.setItem(K_ABERTO, '0');
+        PANEL.hidden = true;
+        FAB.classList.remove('ativo');
+        carregar(false); // atualiza o badge com o que chegou enquanto fechado
+    }
+
+    FAB.addEventListener('click', function () { aberto ? fechar() : abrir(); });
+    document.getElementById('cwFechar').addEventListener('click', fechar);
+
+    /* ---------- arrastar ---------- */
+    var arrastando = false, offX = 0, offY = 0;
+    HEAD.addEventListener('pointerdown', function (ev) {
+        if (ev.target.closest('button, a')) return;
+        var r = PANEL.getBoundingClientRect();
+        arrastando = true;
+        offX = ev.clientX - r.left;
+        offY = ev.clientY - r.top;
+        HEAD.classList.add('arrastando');
+        HEAD.setPointerCapture(ev.pointerId);
+    });
+    HEAD.addEventListener('pointermove', function (ev) {
+        if (!arrastando) return;
+        var w = PANEL.offsetWidth, h = PANEL.offsetHeight;
+        var x = Math.min(Math.max(0, ev.clientX - offX), window.innerWidth - Math.min(w, window.innerWidth));
+        var y = Math.min(Math.max(0, ev.clientY - offY), window.innerHeight - 40);
+        PANEL.style.left = x + 'px';
+        PANEL.style.top = y + 'px';
+        PANEL.style.right = 'auto';
+        PANEL.style.bottom = 'auto';
+    });
+    HEAD.addEventListener('pointerup', function () {
+        if (!arrastando) return;
+        arrastando = false;
+        HEAD.classList.remove('arrastando');
+        var r = PANEL.getBoundingClientRect();
+        localStorage.setItem(K_POS, JSON.stringify({ left: Math.round(r.left), top: Math.round(r.top) }));
+    });
+
+    /* ---------- dados ---------- */
+    function carregar(inicial) {
+        var url = inicial || ultimo === 0 ? URL_MSGS : URL_MSGS + '?desde=' + ultimo;
+        var eraFim = pertoDoFim();
+        return fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+                if (!d || !d.mensagens) return;
+                var novas = 0;
+                d.mensagens.forEach(function (m) {
+                    adicionar(m);
+                    if (!m.meu && m.id > lido) novas++;
+                });
+                if (primeiraCarga) {
+                    primeiraCarga = false;
+                    marcarLido();
+                } else if (novas > 0) {
+                    if (aberto && !document.hidden) {
+                        marcarLido();
+                    } else {
+                        pintar(novas);
+                        tocarSom();
+                    }
+                } else if (aberto) {
+                    marcarLido();
+                }
+                if (inicial || eraFim) rolarFim();
+            })
+            .catch(function () {});
+    }
+
+    function enviar(texto) {
+        enviando = true; ENVIAR.disabled = true; ERRO.style.display = 'none';
+        fetch(URL_MSGS, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': CSRF,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify({ texto: texto }),
+        })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+            .then(function (res) {
+                if (!res.ok) throw new Error(res.d.erro || 'Não foi possível enviar.');
+                TEXTO.value = '';
+                ajustarAltura();
+                if (res.d.mensagem) {
+                    adicionar(res.d.mensagem);
+                    marcarLido();
+                    rolarFim();
+                } else {
+                    carregar(false);
+                }
+            })
+            .catch(function (e) {
+                ERRO.textContent = e.message;
+                ERRO.style.display = 'block';
+            })
+            .then(function () { enviando = false; ENVIAR.disabled = false; TEXTO.focus(); });
+    }
+
+    function ajustarAltura() {
+        TEXTO.style.height = 'auto';
+        TEXTO.style.height = Math.min(TEXTO.scrollHeight, 90) + 'px';
+    }
+
+    FORM.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var t = TEXTO.value.trim();
+        if (!t || enviando) return;
+        enviar(t);
+    });
+    TEXTO.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' && !ev.shiftKey) {
+            ev.preventDefault();
+            FORM.dispatchEvent(new Event('submit', { cancelable: true }));
+        }
+    });
+    TEXTO.addEventListener('input', ajustarAltura);
+
+    /* ---------- ciclo ---------- */
+    carregar(false); // primeira passada: so registra o historico e calcula o badge
+    setInterval(function () { carregar(false); }, 6000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) carregar(false); });
+
+    if (aberto) abrir();
+})();
+</script>
