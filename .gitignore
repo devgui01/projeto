@@ -77,3 +77,4 @@ _srv/
 # Backups locais de template/CSS
 *.pre_*
 *.bak_*
+.github/

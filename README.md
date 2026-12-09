@@ -246,7 +246,6 @@ casanova/
 │   ├── urls.py                    # inclui roteamento de mídia
 │   └── wsgi.py
 ├── scripts/sync_versao.py         # sincroniza VERSION com a tag publicada
-├── .github/workflows/versao.yml   # automação de versão em push de tag
 ├── VERSION                        # 2.0.0 (fallback quando não há tag)
 └── requirements.txt
 ```
@@ -308,10 +307,11 @@ O Nginx atua como proxy reverso e serve estáticos e mídia. Em produção, `DEB
 
 A versão mostrada na sidebar é a **maior tag semver** publicada no repositório (`v2.0.0`, `v2.1.0`, ...). O template tag `versao.py` lê as tags do git, com fallback para o arquivo `VERSION`.
 
-Ao publicar uma tag `v*`, o workflow `.github/workflows/versao.yml` roda `scripts/sync_versao.py` e mantém o `VERSION` alinhado — sem edição manual.
+Ao publicar uma tag `v*`, o script auxiliar `scripts/sync_versao.py` mantém o arquivo `VERSION` alinhado com a maior tag — pode ser rodado à mão depois do `git push --tags` ou plugado num workflow do GitHub (requer token com escopo `workflow`).
 
 ```bash
 git tag v2.1.0 && git push origin v2.1.0
+python scripts/sync_versao.py
 ```
 
 ---
