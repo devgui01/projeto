@@ -33,9 +33,23 @@
                 <p class="detalhe-subtitulo mb-0">{{ info.obra }} · {{ info.variante|default:info.produto }}</p>
             </div>
         </div>
-        <a href="{% url 'rastreio_producao' %}" class="btn-action btn-action-secondary">
-            <i class="fa-solid fa-arrow-left"></i> Voltar à lista
-        </a>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            {% if request.user.is_superuser and rastreio and rastreio.status != 'CONCLUIDA' %}
+            <form method="post" class="m-0"
+                  onsubmit="return confirm('Finalizar a OP {{ info.op_numero }} direto na Expedição?
+
+Isso pula os setores restantes e encerra a OP.');">
+                {% csrf_token %}
+                <input type="hidden" name="acao" value="finalizar_op">
+                <button type="submit" class="btn btn-warning fw-bold">
+                    <i class="fa-solid fa-flag-checkered me-1"></i> Finalizar OP na Expedição
+                </button>
+            </form>
+            {% endif %}
+            <a href="{% url 'rastreio_producao' %}" class="btn-action btn-action-secondary">
+                <i class="fa-solid fa-arrow-left"></i> Voltar à lista
+            </a>
+        </div>
     </div>
 
     {% if erro_conexao %}
@@ -413,6 +427,17 @@
                             <span>Esta OP foi concluída e não pode receber novas movimentações.</span>
                         </div>
                     </div>
+                    {% if anterior %}
+                    <div class="rastreio-acao-linha2 mt-2">
+                        <form method="POST" action="{% url 'registrar_movimentacao' op_id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="acao" value="retroceder">
+                            <button type="submit" class="btn-acao btn-acao-neutro btn-acao-largo">
+                                <i class="fa-solid fa-rotate-left"></i> Voltar para {{ anterior.nome }}
+                            </button>
+                        </form>
+                    </div>
+                    {% endif %}
                 {% endif %}
             </div>
         </div>

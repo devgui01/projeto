@@ -1,293 +1,346 @@
 <!DOCTYPE html>
 <html lang="pt-br">
+{% load static %}
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Romaneio {{ romaneio.numero }} — {{ romaneio.obra.codigo }}</title>
-    {% load static %}
+    <title>Comprovante de Entrega {{ romaneio.numero }} — {{ romaneio.obra.codigo }}</title>
     <style>
         /* ==================================================================
-           ROMANEIO DE CARGA - FOLHA A4 (retrato)
-
-           Area util 190 x 277mm (A4 menos 10mm de margem de cada lado).
-           P&B: a impressora do galpao e laser preto e branco.
-
-           Este e o documento que o motorista leva e colhe assinatura —
-           e a prova de que a peca saiu da fabrica e chegou ao destino.
+           COMPROVANTE DE ENTREGA — espelho da planilha "COMPROVANTE EXEMPLO"
+           (aba Romaneio Premium). A4 paisagem, margens zero, fit to width.
            ================================================================== */
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
         html, body {
-            font-family: Arial, Helvetica, sans-serif;
+            font-family: 'Arial', 'Helvetica', sans-serif;
             color: #000;
-            background: #eef1f5;
+            background: #e5e7eb;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
 
         .barra-acoes {
-            position: sticky; top: 0;
-            display: flex; gap: 10px; justify-content: center;
-            padding: 12px; background: #fff;
-            border-bottom: 1px solid #dee2e6; z-index: 10;
+            position: fixed; top: 0; left: 0; right: 0;
+            display: flex; gap: 12px; justify-content: center;
+            padding: 12px 20px; background: #fff;
+            border-bottom: 1px solid #d1d5db; z-index: 100;
         }
         .barra-acoes button {
-            padding: 9px 20px; font-size: 14px; font-weight: 600;
-            font-family: inherit; border-radius: 6px;
-            border: 1px solid #0b3882; background: #0b3882;
-            color: #fff; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 11px 22px; font-size: 15px; font-weight: 700;
+            border: 0; border-radius: 6px; cursor: pointer;
         }
-        .barra-acoes button.secundario { background: #fff; color: #0b3882; }
+        .btn-print-main { background: #0b3882; color: #fff; }
+        .btn-secundario { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
 
-        .folha-a4 {
-            width: 210mm; min-height: 297mm;
-            margin: 16px auto; background: #fff;
-            box-shadow: 0 2px 14px rgba(0, 0, 0, 0.16);
-            padding: 10mm; display: flex; flex-direction: column;
+        .folha-wrapper { padding: 74px 10mm 10mm; display: flex; justify-content: center; }
+
+        /* ---- folha A4 paisagem ---- */
+        .folha {
+            width: 297mm;
+            min-height: 210mm;
+            background: #fff;
+            padding: 8mm 8mm 6mm;
+            box-shadow: 0 2px 10px rgba(0,0,0,.18);
+            font-size: 9pt;
+            line-height: 1.25;
         }
 
-        /* ---- Cabecalho ---- */
-        .cabecalho {
-            display: flex; align-items: center; justify-content: space-between;
-            gap: 6mm; padding-bottom: 3mm; border-bottom: 2.5pt solid #000;
-        }
-        .empresa { display: flex; align-items: center; gap: 4mm; }
-        .empresa img { height: 12mm; width: auto; }
-        .empresa-texto .nome { font-size: 13pt; font-weight: 800; line-height: 1.1; }
-        .empresa-texto .doc {
-            font-size: 7.5pt; font-weight: 700; letter-spacing: 1.2px;
-            text-transform: uppercase; color: #444; margin-top: 1mm;
-        }
-        .selo {
-            text-align: right; border: 2pt solid #000;
-            padding: 2mm 4mm; min-width: 52mm;
-        }
-        .selo .rotulo {
-            font-size: 7pt; font-weight: 700; letter-spacing: 1.2px;
-            text-transform: uppercase; color: #444;
-        }
-        .selo .valor { font-size: 17pt; font-weight: 800; line-height: 1.1; }
+        table { border-collapse: collapse; width: 100%; }
+        td, th { vertical-align: middle; }
 
-        /* ---- Faixa de dados ---- */
-        .dados {
-            display: grid; grid-template-columns: repeat(3, 1fr);
-            gap: 3mm; padding: 3mm 0; border-bottom: 1pt solid #000;
+        /* ---- cabeçalho / título ---- */
+        .titulo-tab { margin-bottom: 1.5mm; }
+        .titulo-tab .logo {
+            width: 34mm; border: 1.2pt solid #000; text-align: center;
+            padding: 1.5mm 0;
         }
-        .campo .rotulo {
-            font-size: 6.5pt; font-weight: 700; letter-spacing: .8px;
-            text-transform: uppercase; color: #555; margin-bottom: .6mm;
+        .titulo-tab .logo img { height: 12mm; }
+        .titulo-tab .titulo {
+            border: 1.2pt solid #000; text-align: center; padding: 1.2mm 0;
         }
-        .campo .valor { font-size: 10pt; font-weight: 700; line-height: 1.25; word-break: break-word; }
-        .campo.largo { grid-column: span 3; }
+        .titulo-tab .titulo .empresa {
+            font-size: 15pt; font-weight: 800; letter-spacing: .5px;
+        }
+        .titulo-tab .titulo .doc {
+            font-size: 12pt; font-weight: 800; letter-spacing: 1px;
+        }
 
-        /* ---- Tabela de itens ---- */
+        /* ---- bloco de dados ---- */
+        .dados { margin-bottom: 1.5mm; }
+        .dados td {
+            border: 0.75pt solid #000;
+            padding: 0.7mm 1.2mm;
+            font-size: 9pt;
+        }
+        .dados td.rotulo { font-weight: 800; width: 22mm; background: #f2f2f2; }
+        .dados td.valor { font-weight: 700; }
+
+        /* ---- tabela de itens ---- */
+        .itens th {
+            border: 0.75pt solid #000;
+            background: #000; color: #fff;
+            font-size: 7.6pt; font-weight: 800;
+            text-transform: uppercase; letter-spacing: .2px;
+            padding: 1mm .6mm; text-align: center;
+        }
+        .itens td {
+            border: 0.5pt solid #000;
+            font-size: 8pt; padding: 0.7mm .8mm; text-align: center;
+            height: 6.6mm;
+        }
+        .itens td.esq { text-align: left; }
+        .itens tr.total td {
+            background: #f2f2f2; font-weight: 800; font-size: 8.4pt;
+        }
+        .itens tr.total td.rotulo { text-align: left; text-transform: uppercase; }
+
+        /* ---- seções ---- */
         .secao-titulo {
-            font-size: 8pt; font-weight: 800; letter-spacing: 1.2px;
-            text-transform: uppercase; margin: 3mm 0 2mm;
+            border: 0.75pt solid #000; background: #f2f2f2;
+            font-weight: 800; font-size: 8.6pt; text-transform: uppercase;
+            padding: 0.8mm 1.2mm; margin-top: 1.6mm;
         }
-        table { width: 100%; border-collapse: collapse; }
-        thead th {
-            background: #000; color: #fff; font-size: 7.5pt;
-            font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
-            padding: 2mm 1.5mm; text-align: left;
+        .checklist td {
+            border: 0.75pt solid #000; font-size: 8.6pt;
+            padding: 1.2mm; text-align: center; font-weight: 600;
         }
-        tbody td {
-            font-size: 8.5pt; padding: 1.8mm 1.5mm;
-            border-bottom: .5pt solid #999; vertical-align: top;
+        .texto-obs {
+            border: 0.75pt solid #000; border-top: 0;
+            padding: 1.2mm; font-size: 8.4pt; text-align: center; font-weight: 600;
         }
-        tbody tr:nth-child(even) td { background: #f4f4f4; }
-        .centro { text-align: center; }
-        .direita { text-align: right; }
-        .desc { font-size: 7.5pt; color: #333; }
-
-        /* ---- Totais ---- */
-        .totais {
-            display: flex; justify-content: flex-end; gap: 8mm;
-            padding: 2.5mm 0; border-top: 1.5pt solid #000; margin-top: 1mm;
+        .caixa-cliente {
+            border: 0.75pt solid #000; border-top: 0;
+            height: 24mm; padding: 1.2mm; font-size: 8.4pt;
         }
-        .total-item { text-align: right; }
-        .total-item .rotulo {
-            font-size: 6.5pt; font-weight: 700; letter-spacing: .8px;
-            text-transform: uppercase; color: #555;
+        .declaracao {
+            border: 0.75pt solid #000; border-top: 0;
+            padding: 1.5mm; font-size: 8.4pt; font-weight: 600; text-align: center;
+            height: 12mm;
         }
-        .total-item .valor { font-size: 12pt; font-weight: 800; }
-
-        /* ---- Observacao ---- */
-        .observacao {
-            border: 1pt solid #000; padding: 2.5mm; margin-top: 3mm;
-            font-size: 8pt; min-height: 14mm;
+        .assinaturas { margin-top: 2mm; }
+        .assinaturas td {
+            font-size: 9pt; font-weight: 700; padding: 1.2mm 1mm 4mm;
+            text-align: center; border: 0.75pt solid #000;
         }
-        .observacao .rotulo {
-            font-size: 6.5pt; font-weight: 700; letter-spacing: .8px;
-            text-transform: uppercase; color: #555; margin-bottom: 1mm;
-        }
-
-        /* ---- Assinaturas ---- */
-        .assinaturas {
-            margin-top: auto; padding-top: 8mm;
-            display: grid; grid-template-columns: 1fr 1fr; gap: 10mm;
-        }
-        .assinatura { text-align: center; }
-        .assinatura .linha {
-            border-top: 1pt solid #000; padding-top: 1.5mm;
-            font-size: 7.5pt; font-weight: 700;
-            text-transform: uppercase; letter-spacing: .6px;
-        }
-        .assinatura .sub { font-size: 7pt; color: #555; margin-top: .8mm; }
 
         .rodape {
-            margin-top: 4mm; padding-top: 2mm; border-top: .5pt dotted #999;
-            font-size: 7pt; color: #555; text-align: center;
+            margin-top: 2mm; font-size: 6.8pt; color: #555; text-align: center;
         }
 
         @media print {
-            html, body { background: #fff; }
             .barra-acoes { display: none !important; }
-            @page { size: A4 portrait; margin: 10mm; }
-            .folha-a4 {
-                margin: 0; box-shadow: none; padding: 0;
-                width: 190mm; min-height: auto;
+            @page { size: A4 landscape; margin: 0; }
+            html, body {
+                margin: 0 !important; padding: 0 !important;
+                width: 297mm; background: #fff; overflow: hidden;
             }
-            tbody tr { page-break-inside: avoid; }
+            .folha-wrapper { padding: 0 !important; display: block !important; }
+            .folha {
+                width: 297mm; min-height: 210mm;
+                box-shadow: none; padding: 6mm 6mm 4mm;
+                page-break-after: avoid;
+            }
         }
     </style>
 </head>
 <body>
 
-    <div class="barra-acoes">
-        <button type="button" onclick="window.print()">Imprimir</button>
-        <button type="button" class="secundario" onclick="window.close()">Fechar</button>
+<div class="barra-acoes">
+    <button type="button" class="btn-print-main" onclick="window.print()">
+        <i class="fa-solid fa-print"></i> Imprimir
+    </button>
+    <button type="button" class="btn-secundario" onclick="fecharTela()">
+        <i class="fa-solid fa-xmark"></i> Fechar
+    </button>
+</div>
+
+<div class="folha-wrapper">
+<div class="folha">
+
+    <!-- ============ TÍTULO ============ -->
+    <table class="titulo-tab">
+        <tr>
+            <td class="logo" style="width:34mm">
+                <img src="{% static 'img/logo_semfundo.png' %}" alt="Casanova">
+            </td>
+            <td class="titulo">
+                <div class="empresa">CASANOVA FACHADAS E ESQUADRIAS</div>
+                <div class="doc">COMPROVANTE DE ENTREGA</div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- ============ DADOS ============ -->
+    <table class="dados">
+        <tr>
+            <td class="rotulo">CLIENTE:</td>
+            <td class="valor" colspan="3">{{ cliente|default:"—" }}</td>
+            <td class="rotulo">EMITIDO POR:</td>
+            <td class="valor" colspan="3">
+                {% if romaneio.criado_por %}{{ romaneio.criado_por.get_full_name|default:romaneio.criado_por.username }}{% else %}—{% endif %}
+            </td>
+        </tr>
+        <tr>
+            <td class="rotulo">OBRA:</td>
+            <td class="valor" colspan="3">{{ obra_exibicao }}</td>
+            <td class="rotulo">OS/PV:</td>
+            <td class="valor" colspan="3">{{ romaneio.obra.codigo }}</td>
+        </tr>
+        <tr>
+            <td class="rotulo">ENDEREÇO:</td>
+            <td class="valor" colspan="3">{{ romaneio.endereco_entrega|default:"—" }}</td>
+            <td class="rotulo">Nº ENTREGA:</td>
+            <td class="valor" colspan="3">{{ romaneio.numero }}</td>
+        </tr>
+        <tr>
+            <td class="rotulo">CONTATO:</td>
+            <td class="valor" colspan="3">{{ romaneio.obra.contato|default:"—" }}</td>
+            <td class="rotulo">DATA:</td>
+            <td class="valor" colspan="3">
+                {% if romaneio.data_saida %}{{ romaneio.data_saida|date:"d/m/Y" }}{% else %}{{ hoje|date:"d/m/Y" }}{% endif %}
+            </td>
+        </tr>
+        <tr>
+            <td class="rotulo">TRAT./COR:</td>
+            <td class="valor" colspan="3">{{ romaneio.obra.tratamento_cor|default:"—" }}</td>
+            <td class="rotulo">MOTORISTA:</td>
+            <td class="valor" colspan="3">{{ romaneio.motorista|default:"—" }}</td>
+        </tr>
+        <tr>
+            <td class="rotulo">DISTÂNCIA:</td>
+            <td class="valor" colspan="3">
+                {% if romaneio.distancia_km %}{{ romaneio.distancia_km }} km{% else %}—{% endif %}
+            </td>
+            <td class="rotulo">VEÍCULO:</td>
+            <td class="valor" colspan="3">
+                {% if romaneio.veiculo %}{{ romaneio.veiculo.placa }}{% if romaneio.veiculo.marca_modelo %} — {{ romaneio.veiculo.marca_modelo }}{% endif %}{% else %}—{% endif %}
+            </td>
+        </tr>
+        <tr>
+            <td class="rotulo">PESO TOTAL:</td>
+            <td class="valor" colspan="3">
+                {% if peso_total %}{{ peso_total|floatformat:2 }} kg{% else %}—{% endif %}
+            </td>
+            <td class="rotulo">TOTAL DE VOLUMES:</td>
+            <td class="valor" colspan="3">{{ total_volumes|default:0 }}</td>
+        </tr>
+    </table>
+
+    <!-- ============ ITENS ============ -->
+    <table class="itens">
+        <thead>
+            <tr>
+                <th style="width:9mm">ITEM</th>
+                <th style="width:22mm">TIPO</th>
+                <th style="width:9mm">QTD</th>
+                <th>DESCRIÇÃO</th>
+                <th style="width:17mm">LARGURA</th>
+                <th style="width:6mm">X</th>
+                <th style="width:17mm">ALTURA</th>
+                <th style="width:30mm">OBSERVAÇÃO</th>
+                <th style="width:52mm">LOCALIZAÇÃO</th>
+                <th style="width:18mm">PESO PERFIL</th>
+                <th style="width:14mm">M³</th>
+                <th style="width:18mm">PESO VIDRO</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in itens %}
+            <tr>
+                <td>{{ item.seq }}º</td>
+                <td>{{ item.tipo|default:"—" }}</td>
+                <td>{{ item.quantidade }}</td>
+                <td class="esq">{{ item.descricao|default:"—" }}</td>
+                <td>{{ item.largura|default:"—" }}</td>
+                <td>X</td>
+                <td>{{ item.altura|default:"—" }}</td>
+                <td>{{ item.observacao|default:"—" }}</td>
+                <td class="esq">{{ item.localizacao|default:"—" }}</td>
+                <td>{% if item.peso_perfil %}{{ item.peso_perfil|floatformat:3 }}{% else %}—{% endif %}</td>
+                <td>{% if item.m3 %}{{ item.m3|floatformat:3 }}{% else %}—{% endif %}</td>
+                <td>{% if item.peso_vidro %}{{ item.peso_vidro|floatformat:3 }}{% else %}—{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="12">Nenhuma OP bipada neste romaneio.</td></tr>
+            {% endfor %}
+
+            <!-- linhas em branco para completar o formulário -->
+            {% for _ in linhas_vazias %}
+            <tr>
+                <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td>
+                <td></td><td></td><td></td><td></td><td></td>
+            </tr>
+            {% endfor %}
+
+            <tr class="total">
+                <td class="rotulo" colspan="3">TOTAL DE VOLUMES:</td>
+                <td>{{ total_volumes|default:0 }}</td>
+                <td colspan="5"></td>
+                <td>TOTAL</td>
+                <td>{% if total_peso_perfil %}{{ total_peso_perfil|floatformat:3 }}{% else %}—{% endif %}</td>
+                <td>{% if total_m3 %}{{ total_m3|floatformat:3 }}{% else %}—{% endif %}</td>
+                <td>{% if total_peso_vidro %}{{ total_peso_vidro|floatformat:3 }}{% else %}—{% endif %}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- ============ CHECKLIST ============ -->
+    <div class="secao-titulo">CHECKLIST DE CONFERÊNCIA</div>
+    <table class="checklist">
+        <tr>
+            <td style="width:24%">☐ Quantidade conferida</td>
+            <td style="width:24%">☐ Produto sem avarias</td>
+            <td style="width:24%">☐ Medidas conferidas</td>
+            <td>☐ Mercadoria recebida em perfeitas condições</td>
+        </tr>
+    </table>
+
+    <div class="texto-obs">
+        Observações: ESTE COMPROVANTE SE REFERE APENAS A ENTREGA, NÃO POSSUI VÍNCULO COM COMPROVANTE DE INSTALAÇÃO!
     </div>
 
-    <div class="folha-a4">
-
-        <!-- ============ CABECALHO ============ -->
-        <div class="cabecalho">
-            <div class="empresa">
-                <img src="{% static 'img/logo_semfundo.png' %}" alt="Casanova Esquadrias">
-                <div class="empresa-texto">
-                    <div class="nome">CASANOVA ESQUADRIAS</div>
-                    <div class="doc">Romaneio de Carga</div>
-                </div>
-            </div>
-            <div class="selo">
-                <div class="rotulo">Romaneio</div>
-                <div class="valor">{{ romaneio.numero }}</div>
-            </div>
-        </div>
-
-        <!-- ============ DADOS ============ -->
-        <div class="dados">
-            <div class="campo">
-                <div class="rotulo">Obra / Destino</div>
-                <div class="valor">{{ romaneio.obra.codigo }}</div>
-            </div>
-            <div class="campo">
-                <div class="rotulo">Cliente</div>
-                <div class="valor">{{ romaneio.obra.cliente|default:"—" }}</div>
-            </div>
-            <div class="campo">
-                <div class="rotulo">Data</div>
-                <div class="valor">{% if romaneio.data_saida %}{{ romaneio.data_saida|date:"d/m/Y" }}{% else %}{{ gerado_em|date:"d/m/Y" }}{% endif %}</div>
-            </div>
-            <div class="campo largo">
-                <div class="rotulo">Endereço de entrega</div>
-                <div class="valor">{{ romaneio.endereco_entrega|default:"—" }}</div>
-            </div>
-            <div class="campo">
-                <div class="rotulo">Veículo</div>
-                <div class="valor">{{ romaneio.veiculo.placa|default:"—" }}</div>
-            </div>
-            <div class="campo">
-                <div class="rotulo">Motorista</div>
-                <div class="valor">{{ romaneio.motorista|default:"—" }}</div>
-            </div>
-            <div class="campo">
-                <div class="rotulo">Distância</div>
-                <div class="valor">{% if romaneio.distancia_km %}{{ romaneio.distancia_km }} km{% else %}—{% endif %}</div>
-            </div>
-        </div>
-
-        <!-- ============ ITENS ============ -->
-        <div class="secao-titulo">Relação de material</div>
-        <table>
-            <thead>
-                <tr>
-                    <th style="width:22mm;">OP</th>
-                    <th style="width:34mm;">Tipologia</th>
-                    <th>Descrição</th>
-                    <th class="centro" style="width:16mm;">Qtd</th>
-                    <th class="centro" style="width:28mm;">Medidas</th>
-                    <th class="centro" style="width:18mm;">Conf.</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in itens %}
-                <tr>
-                    <td><strong>{{ item.obra_op.codigo_formatado }}</strong></td>
-                    <td>{{ item.tipologia|default:"—" }}</td>
-                    <td>
-                        {{ item.descricao|default:"—" }}
-                        {% if item.observacao %}<div class="desc">Obs: {{ item.observacao }}</div>{% endif %}
-                    </td>
-                    <td class="centro"><strong>{{ item.quantidade }}</strong></td>
-                    <td class="centro">{{ item.medidas }}</td>
-                    <td class="centro">{% if item.conferido %}X{% else %}&nbsp;{% endif %}</td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="6" class="centro" style="padding:8mm;">Nenhuma OP neste romaneio.</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-
-        <div class="totais">
-            <div class="total-item">
-                <div class="rotulo">OPs</div>
-                <div class="valor">{{ romaneio.total_ops }}</div>
-            </div>
-            <div class="total-item">
-                <div class="rotulo">Total de peças</div>
-                <div class="valor">{{ romaneio.total_pecas }}</div>
-            </div>
-            {% if romaneio.peso_total %}
-            <div class="total-item">
-                <div class="rotulo">Peso</div>
-                <div class="valor">{{ romaneio.peso_total }} kg</div>
-            </div>
-            {% endif %}
-        </div>
-
-        <!-- ============ OBSERVACAO ============ -->
-        <div class="observacao">
-            <div class="rotulo">Observações</div>
-            {{ romaneio.observacao|default:"" }}
-        </div>
-
-        <!-- ============ ASSINATURAS ============ -->
-        <div class="assinaturas">
-            <div class="assinatura">
-                <div class="linha">Entregue por</div>
-                <div class="sub">Casanova Esquadrias — {{ romaneio.criado_por.username|default:"" }}</div>
-            </div>
-            <div class="assinatura">
-                <div class="linha">Recebido por</div>
-                <div class="sub">{{ romaneio.recebido_por|default:"Nome legível e assinatura" }}</div>
-            </div>
-        </div>
-
-        <div class="rodape">
-            Documento gerado pelo Casanova System em {{ gerado_em|date:"d/m/Y H:i" }} —
-            {{ romaneio.numero }}
-        </div>
-
+    <div class="texto-obs">
+        FAVOR CONFERIR TODOS OS TERMOS DESCRITOS NESTE ROMANEIO ANTES DE ASSINAR. VERIFICAR SE AS ESQUADRIAS ESTÃO EM PERFEITO ESTADO. NÃO SERÃO ACEITAS RECLAMAÇÕES APÓS RECEBIMENTO DA MERCADORIA.
     </div>
 
-    <script>
-        window.addEventListener('load', function () {
-            setTimeout(function () { window.print(); }, 400);
-        });
-    </script>
+    <!-- ============ OBSERVAÇÕES DO CLIENTE ============ -->
+    <div class="secao-titulo">OBSERVAÇÕES DO CLIENTE</div>
+    <div class="caixa-cliente">{{ romaneio.observacao|default:"" }}</div>
+
+    <div class="declaracao">
+        Declaro que conferi os produtos descritos neste comprovante e os recebi nas condições informadas.
+        Eventuais divergências ou avarias deverão ser registradas neste documento no ato da entrega.
+    </div>
+
+    <!-- ============ ASSINATURAS ============ -->
+    <table class="assinaturas">
+        <tr>
+            <td style="width:32%">Recebido por:_______________________</td>
+            <td style="width:28%">Documento:______________________________</td>
+            <td style="width:22%">Data/Hora: ________/________/________</td>
+            <td>Assinatura:_________________________________</td>
+        </tr>
+    </table>
+
+    <div class="rodape">
+        Documento gerado pelo Casanova System em {{ gerado_em|date:"d/m/Y H:i" }}{% if usuario %} por {{ usuario }}{% endif %} — Casanova Fachadas e Esquadrias
+    </div>
+
+</div>
+</div>
+
+<script>
+    window.fecharTela = function () {
+        if (window.opener && !window.opener.closed) {
+            try { window.opener.focus(); } catch (e) {}
+            try { window.close(); } catch (e) {}
+            setTimeout(function () { window.location.href = "{% url 'detalhe_romaneio' romaneio.pk %}"; }, 400);
+            return;
+        }
+        window.location.href = "{% url 'detalhe_romaneio' romaneio.pk %}";
+    };
+</script>
 </body>
 </html>

@@ -5,96 +5,190 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Etiqueta Vidro — OP {{ op.codigo_formatado }}</title>
     <style>
+        /* Etiqueta térmica 104 x 50,8 mm (paisagem). Fora do @media para o
+           navegador aplicar já no layout de impressão. */
+        @page { size: 104mm 50.8mm; margin: 0; }
+
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html, body {
             font-family: Arial, Helvetica, sans-serif;
-            color: #000; background: #f3f4f6;
+            color: #111; background: #eef1f5;
             -webkit-print-color-adjust: exact; print-color-adjust: exact;
         }
+
+        /* ---------- Barra de ações (fora da impressão) ---------- */
         .barra-acoes {
-            position: fixed; top: 0; left: 0; right: 0;
-            display: flex; gap: 12px; justify-content: center;
-            padding: 16px 20px; background: rgba(255,255,255,0.96);
-            border-bottom: 1px solid #e5e7eb; z-index: 100;
+            position: sticky; top: 0; z-index: 50;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+            padding: 12px 16px; background: #ffffff;
+            border-bottom: 1px solid #dbe2ea;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, .06);
         }
-        .barra-acoes button, .barra-acoes a {
+        .barra-acoes .btn {
             display: inline-flex; align-items: center; gap: 8px;
-            padding: 12px 24px; font-size: 1rem; font-weight: 600;
-            border-radius: 8px; border: none; cursor: pointer; text-decoration: none;
+            padding: 10px 18px; border-radius: 8px; border: 1px solid transparent;
+            font-size: .95rem; font-weight: 700; cursor: pointer;
+            text-decoration: none; line-height: 1; white-space: nowrap;
         }
-        .btn-print-main { background: #0b3882; color: #fff; }
-        .btn-secundario { background: #f1f5f9; color: #1f2937; border: 1px solid #cbd5e1; }
+        .btn-print { background: #0b3882; color: #fff; }
+        .btn-print:hover { background: #062254; }
+        .btn-sec { background: #f1f5f9; color: #1f2937; border-color: #cbd5e1; }
+        .btn-sec:hover { background: #e2e8f0; }
+        .barra-info { font-size: .9rem; color: #475569; font-weight: 600; margin-left: auto; }
+        .barra-info strong { color: #0b3882; }
 
+        .aviso {
+            display: flex; align-items: center; gap: 10px;
+            margin: 14px auto 0; max-width: 104mm;
+            padding: 10px 14px; border-radius: 8px;
+            background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412;
+            font-size: .8rem; line-height: 1.35;
+        }
+        .aviso.ok { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+        .aviso i { font-size: 1rem; }
+
+        /* ---------- Etiquetas ---------- */
         .etiquetas-container {
-            display: flex; flex-direction: column;
-            gap: 3mm; padding: 90px 4mm 4mm; align-items: center;
+            display: flex; flex-direction: column; align-items: center;
+            gap: 6mm; padding: 6mm 4mm 10mm;
         }
-        .etiqueta-wrapper { width: 104mm; }
+        .etiqueta-wrapper { width: 104mm; break-inside: avoid; }
 
-        /* 104mm x 50,8mm — paisagem */
         .etq-sheet {
             width: 104mm; height: 50.8mm;
             background: #fff !important; color: #000 !important;
             border: 0.6mm solid #0b3882;
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            grid-template-rows: repeat(5, 1fr);
+            grid-template-columns: 33% 67%;
+            grid-template-rows: 1fr 1.8fr 1fr 1fr;
             font-family: Arial, Helvetica, sans-serif;
+            overflow: hidden;
         }
         .etq-sheet > div {
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            text-align: center; border-bottom: 0.3mm solid #000;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            text-align: center; padding: 0.6mm;
+            border-bottom: 0.3mm solid #000;
             border-right: 0.3mm solid #000;
             color: #000 !important; background: #fff !important;
-            padding: 0.8mm; overflow: hidden; word-break: break-word; line-height: 1.15;
+            line-height: 1.1; min-width: 0; min-height: 0;
+            overflow: hidden; overflow-wrap: anywhere;
         }
-        .etq-sheet > div:nth-child(2n) { border-right: 0; }
-        .etq-sheet > div:nth-child(n+9) { border-bottom: 0; }
+        .etq-sheet > div.etq-cabecalho:nth-of-type(2),
+        .etq-sheet > div.etq-tipologia,
+        .etq-sheet > div.etq-vidro { border-right: 0; }
+        .etq-sheet > div:nth-last-child(-n+2) { border-bottom: 0; }
 
-        .etq-cabecalho { font-weight: 700; font-size: 11px; }
-        .etq-cabecalho span { font-weight: 700; font-size: 11px; }
-        .etq-dimensao { grid-column: 2; font-size: 22px; font-weight: 800; letter-spacing: 0.5px; }
-        .etq-codigo { font-weight: 700; font-size: 11px; text-decoration: underline; }
-        .etq-tipologia { font-weight: 400; font-size: 11px; }
-        .etq-peso { font-weight: 700; font-size: 11px; }
-        .etq-valor { font-weight: 700; font-size: 13px; }
-        .etq-vidro { font-weight: 400; font-size: 11px; }
+        .etq-dimensao {
+            grid-column: 1 / -1;
+            border-right: 0 !important;
+            font-size: clamp(20px, 9mm, 34px);
+            font-weight: 800; letter-spacing: .3px;
+            white-space: nowrap;
+        }
+        .etq-cabecalho { font-weight: 700; font-size: 14px; }
+        .etq-codigo { font-weight: 700; font-size: 13px; text-decoration: underline; }
+        .etq-tipologia { font-weight: 400; font-size: 13px; }
+        .etq-peso { font-weight: 700; font-size: 14px; }
+        .etq-peso .etq-un { font-size: 10px; font-weight: 600; margin-left: 2px; }
+        .etq-vidro { font-weight: 400; font-size: 12px; }
 
+        /* Textos longos: no máximo 3 linhas, cortando com reticências */
+        .etq-tipologia, .etq-vidro, .etq-codigo {
+            display: -webkit-box; -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3; line-clamp: 3;
+            overflow: hidden; text-align: center;
+        }
+        .etq-codigo { -webkit-line-clamp: 2; line-clamp: 2; }
+
+        /* ---------- Impressão ---------- */
         @media print {
-            .barra-acoes { display: none !important; }
-            .etiquetas-container { padding: 0; gap: 0; }
-            @page { size: 104mm 50.8mm; margin: 0; }
+            html, body { background: #fff; }
+            .barra-acoes, .aviso, .no-print { display: none !important; }
+            .etiquetas-container { padding: 0; gap: 0; display: block; }
+            .etiqueta-wrapper { break-after: page; page-break-after: always; }
+            .etiqueta-wrapper:last-child { break-after: auto; page-break-after: auto; }
+            .etq-sheet { border-width: 0.5mm; }
         }
     </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
-    <div class="barra-acoes">
-        <button type="button" class="btn-print-main" onclick="window.print()"><i class="fa-solid fa-print me-1"></i> Gerar / Imprimir etiquetas</button>
-        <a href="{% url 'etiqueta_vidro' %}" class="btn-secundario">Voltar</a>
+    <div class="barra-acoes no-print">
+        <button type="button" class="btn btn-print" id="btnImprimir">
+            <i class="fa-solid fa-print"></i>
+            {% if vidro_unico %}Imprimir esta etiqueta{% else %}Imprimir todas as etiquetas{% endif %}
+        </button>
+        <a href="{{ url_voltar }}" class="btn btn-sec">
+            <i class="fa-solid fa-arrow-left"></i> Voltar
+        </a>
+        <span class="barra-info">
+            OP <strong>{{ op.codigo_formatado }}</strong>
+            — {{ total_etiquetas }} etiqueta{{ total_etiquetas|pluralize }}
+            {% if vidro_unico %}· {{ vidro_unico.descricao|default:"vidro" }}{% endif %}
+        </span>
+    </div>
+
+    <div class="aviso no-print" id="avisoRetirada">
+        <i class="fa-solid fa-circle-info"></i>
+        <span>Ao imprimir, a etiqueta é marcada como <strong>retirada</strong> e fica cinza na lista.</span>
     </div>
 
     <div class="etiquetas-container">
-        {% for i in quantidade_range %}
+        {% for vidro in etiquetas %}
         <div class="etiqueta-wrapper">
             <div class="etq-sheet">
                 <!-- linha 1 -->
-                <div class="etq-cabecalho">DATA ATUAL<br><span>{{ data_atual }}</span></div>
-                <div class="etq-cabecalho">CLIENTE<br><span>{{ op.cliente|default:'—' }}</span></div>
-                <!-- linha 2 (vazia) -->
-                <div></div>
-                <div></div>
-                <!-- linha 3: dimensão na coluna B -->
-                <div></div>
+                <div class="etq-cabecalho">{{ data_atual }}</div>
+                <div class="etq-cabecalho">{{ op.cliente|default:'—' }}</div>
+                <!-- linha 2: dimensão mesclada -->
                 <div class="etq-dimensao">{{ vidro.largura }}X{{ vidro.altura }}</div>
-                <!-- linha 4 -->
-                <div class="etq-codigo">{{ op.codigo_esquadria }}</div>
+                <!-- linha 3 -->
+                <div class="etq-codigo">{{ codigo_quebrado|linebreaksbr }}</div>
                 <div class="etq-tipologia">{{ op.tipologia }}{% if op.sistema %} {{ op.sistema }}{% endif %}</div>
-                <!-- linha 5 -->
-                <div class="etq-peso">PESO<br><span class="etq-valor">{{ peso_op }}</span></div>
-                <div class="etq-vidro">{{ vidro.descricao }}</div>
+                <!-- linha 4 -->
+                <div class="etq-peso">{{ peso_op }}<span class="etq-un">kg</span></div>
+                <div class="etq-vidro">{{ vidro.descricao|default:'—' }}</div>
             </div>
         </div>
         {% endfor %}
     </div>
+
+    {% csrf_token %}
+    <script>
+    (function () {
+        var URL_MARCAR = "{{ url_marcar }}";
+        var CSRF = (document.querySelector('[name=csrfmiddlewaretoken]') || {}).value || '';
+        var PAYLOAD = {
+            csrfmiddlewaretoken: CSRF,
+            ajax: '1'
+            {% if marcar_vidro_id %}, vidro_id: '{{ marcar_vidro_id }}'{% else %}, op_id: '{{ marcar_op_id }}'{% endif %}
+        };
+        var marcado = false;
+
+        function marcarRetiradas() {
+            if (marcado) return;
+            marcado = true;
+            var corpo = new URLSearchParams(PAYLOAD);
+            // sendBeacon sobrevive ao diálogo de impressão; fetch keepalive é o fallback.
+            try {
+                if (navigator.sendBeacon && navigator.sendBeacon(URL_MARCAR, corpo)) {
+                    return;
+                }
+            } catch (e) { /* cai no fetch */ }
+            fetch(URL_MARCAR, {method: 'POST', body: corpo, keepalive: true});
+        }
+
+        window.addEventListener('beforeprint', marcarRetiradas);
+
+        var btn = document.getElementById('btnImprimir');
+        if (btn) {
+            btn.addEventListener('click', function () {
+                marcarRetiradas();
+                window.print();
+            });
+        }
+    })();
+    </script>
 </body>
 </html>

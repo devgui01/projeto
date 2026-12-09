@@ -1,174 +1,208 @@
 {% extends 'core/base.html' %}
+{% load static %}
 
 {% block content %}
-<div class="container py-4" style="max-width: 1000px;">
+<style>
+    .novo-secao { border: 1px solid var(--cv-line); border-radius: var(--cv-radius); background: var(--cv-surface); margin-bottom: 1rem; overflow: hidden; }
+    .novo-secao > .cab {
+        padding: .6rem .9rem; background: var(--cv-surface-2); border-bottom: 1px solid var(--cv-line);
+        font-size: .7rem; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--cv-blue);
+        display: flex; align-items: center; gap: .45rem;
+    }
+    .novo-secao > .corpo { padding: .9rem; }
+    .ops-lista { max-height: 46vh; overflow-y: auto; }
+    .ops-lista .table thead th { position: sticky; top: 0; background: var(--cv-surface-2); z-index: 2; font-size: .66rem; text-transform: uppercase; }
+    .resumo-carga { position: sticky; top: 1rem; }
+    .resumo-carga .linha { display: flex; justify-content: space-between; padding: .35rem 0; border-bottom: 1px dashed var(--cv-line); font-size: .85rem; }
+    .resumo-carga .linha strong { font-variant-numeric: tabular-nums; }
+    .alerta-vazio { background: #fff7ed; border: 1px solid #d97706; color: #92400e; border-radius: 6px; padding: .7rem; font-size: .8rem; font-weight: 600; }
+</style>
 
+<div class="container-fluid py-4">
     {% include 'core/partials/messages.html' %}
 
-    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <div>
-            <h1 class="page-title mb-1">Novo Romaneio</h1>
-            <p class="page-subtitle mb-0">
-                Escolha o destino e as OPs que vão nesta carga.
-            </p>
-        </div>
-        <a href="{% url 'lista_romaneios' %}" class="btn-action btn-action-secondary">
-            <i class="fa-solid fa-arrow-left"></i> Voltar
-        </a>
+    {% url 'lista_romaneios' as url_voltar %}
+    {% include 'core/partials/page_header.html' with titulo="Novo Romaneio" subtitulo="Monte a carga escolhendo a obra, o veículo e as OPs que já estão na Expedição." voltar_url=url_voltar %}
+
+    {% if total_disponivel == 0 %}
+    <div class="alerta-vazio mb-3">
+        <i class="fa-solid fa-triangle-exclamation me-1"></i>
+        Nenhuma OP na Expedição no momento — não há o que carregar. Bipa a saída das OPs na Mesa antes de fechar a carga.
     </div>
+    {% endif %}
 
-    <form method="post" id="formRomaneio">
+    <form method="post" id="formNovo">
         {% csrf_token %}
+        <div class="row g-3">
+            <div class="col-12 col-lg-8">
 
-        <!-- Destino e transporte -->
-        <div class="card shadow-sm border-0 mb-3">
-            <div class="card-body">
-                <h5 class="fw-bold mb-3"><i class="fa-solid fa-location-dot text-primary me-2"></i>Destino e transporte</h5>
-                <div class="row g-3">
-                    <div class="col-12 col-md-6">
-                        <label class="form-label small fw-semibold">Obra / Destino *</label>
-                        <select name="obra" id="selObra" class="form-select" required>
-                            <option value="">Escolha a obra...</option>
-                            {% for o in obras %}
-                                <option value="{{ o.pk }}" {% if obra_selecionada == o.pk|stringformat:"s" %}selected{% endif %}>
-                                    {{ o.codigo }} — {{ o.nome|truncatechars:40 }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <label class="form-label small fw-semibold">Endereço de entrega</label>
-                        <input type="text" name="endereco_entrega" class="form-control"
-                               placeholder="Deixe vazio para usar o cliente da obra">
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <label class="form-label small fw-semibold">Veículo</label>
-                        <select name="veiculo" class="form-select">
-                            <option value="">—</option>
-                            {% for v in veiculos %}
-                                <option value="{{ v.pk }}">{{ v.placa }}{% if v.marca_modelo %} — {{ v.marca_modelo }}{% endif %}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <label class="form-label small fw-semibold">Motorista</label>
-                        <input type="text" name="motorista" class="form-control" placeholder="Nome do motorista">
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <label class="form-label small fw-semibold">Distância (km)</label>
-                        <input type="text" name="distancia_km" class="form-control" placeholder="Ex: 45,5">
+                <div class="novo-secao">
+                    <div class="cab"><i class="fa-solid fa-clipboard-list"></i> Dados da carga</div>
+                    <div class="corpo">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small fw-semibold">Cliente <span class="text-danger">*</span></label>
+                                <select name="cliente_filtro" class="form-select" id="selCliente"
+                                        onchange="location.href='?cliente='+encodeURIComponent(this.value)">
+                                    <option value="">— escolha o cliente —</option>
+                                    {% for cli in clientes %}
+                                    <option value="{{ cli }}" {% if cliente_selecionado == cli %}selected{% endif %}>{{ cli }}</option>
+                                    {% endfor %}
+                                </select>
+                                <div class="campo-obs mt-1">O cliente puxa as obras e as OPs dele.</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small fw-semibold">Obra / Destino <span class="text-danger">*</span></label>
+                                <select name="obra" class="form-select" id="selObra"
+                                        onchange="location.href='?cliente='+encodeURIComponent(document.getElementById('selCliente').value)+'&obra='+this.value">
+                                    <option value="">— escolha a obra —</option>
+                                    {% for o in obras %}
+                                    <option value="{{ o.pk }}" {% if obra_selecionada == o.pk|stringformat:'s' %}selected{% endif %}>
+                                        {{ o.codigo }}{% if o.nome and o.nome != o.codigo %} — {{ o.nome|truncatechars:30 }}{% elif o.cliente and o.cliente != o.codigo %} — {{ o.cliente|truncatechars:30 }}{% endif %}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                <div class="campo-obs mt-1">
+                                    {{ obras|length }} obra(s){% if cliente_selecionado %} deste cliente{% endif %} com OP na Expedição
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small fw-semibold">Veículo</label>
+                                <select name="veiculo" class="form-select">
+                                    <option value="">— sem veículo definido —</option>
+                                    {% for v in veiculos %}
+                                    <option value="{{ v.pk }}">
+                                        {{ v.placa }} — {{ v.marca_modelo|default:"" }}{% if v.capacidade_volumetrica %} · {{ v.capacidade_volumetrica|floatformat:1 }} m³{% endif %}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small fw-semibold">Motorista</label>
+                                <input type="text" name="motorista" class="form-control" placeholder="Nome do motorista">
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small fw-semibold">Distância (km)</label>
+                                <input type="text" name="distancia_km" class="form-control" placeholder="Ex.: 15,5">
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small fw-semibold">Endereço de entrega</label>
+                                <input type="text" name="endereco_entrega" class="form-control" placeholder="Rua, nº, cidade/UF">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold">Observação</label>
+                                <input type="text" name="observacao" class="form-control" placeholder="Instruções da entrega (opcional)">
+                            </div>
+                        </div>
                     </div>
                 </div>
-            </div>
-        </div>
 
-        <!-- OPs disponiveis -->
-        <div class="card shadow-sm border-0 mb-3">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                    <h5 class="fw-bold mb-0"><i class="fa-solid fa-boxes-stacked text-primary me-2"></i>OPs na Expedição</h5>
-                    <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnMarcarTodas">
-                            Marcar todas
-                        </button>
-                        <span class="badge bg-primary bg-opacity-10 text-primary fw-semibold px-3 py-2">
-                            <span id="contSel">0</span> selecionada(s)
+                <div class="novo-secao">
+                    <div class="cab">
+                        <i class="fa-solid fa-boxes-stacked"></i> OPs na Expedição
+                        <span class="ms-auto text-muted" style="font-size:.62rem">
+                            {{ total_expedicao }} na Expedição · {{ total_disponivel }} livres
                         </span>
                     </div>
+                    <div class="corpo p-0 ops-lista">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width:34px" class="text-center">
+                                        <input type="checkbox" id="marcarTodas" title="Marcar/desmarcar todas">
+                                    </th>
+                                    <th>OP</th>
+                                    <th>Obra</th>
+                                    <th>Cliente</th>
+                                    <th>Esquadria</th>
+                                    <th class="text-center">Qtd</th>
+                                    <th class="text-end">Peso</th>
+                                    <th>Localização</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for op, ocupado in disponiveis %}
+                                <tr {% if ocupado %}class="text-muted" style="opacity:.65"{% endif %}>
+                                    <td class="text-center">
+                                        <input type="checkbox" name="ops" value="{{ op.pk }}" class="op-check"
+                                               {% if ocupado %}disabled title="Já está em {{ ocupado }}"{% endif %}
+                                               data-peso="{{ op.peso|default:0 }}" data-qtd="{{ op.quantidade|default:0 }}">
+                                    </td>
+                                    <td class="fw-semibold small">{{ op.codigo_formatado }}</td>
+                                    <td class="small">{{ op.obra.codigo }}</td>
+                                    <td class="small">{{ op.cliente|default:op.obra.cliente|default:op.obra.nome|default:"—"|truncatechars:22 }}</td>
+                                    <td class="small">{{ op.codigo_esquadria|default:"—"|truncatechars:18 }}</td>
+                                    <td class="text-center small">{{ op.quantidade|default:0 }}</td>
+                                    <td class="text-end small">{{ op.peso|default:0|floatformat:2 }} kg</td>
+                                    <td class="small text-muted">
+                                        {% if ocupado %}<span class="badge bg-secondary">já em {{ ocupado }}</span>
+                                        {% else %}{{ op.localizacao|default:"—"|truncatechars:22 }}{% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="8" class="text-center text-muted py-4 small">
+                                    Nenhuma OP disponível{% if cliente_selecionado %} para este cliente{% endif %}.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-
-                {% if disponiveis %}
-                <div class="alert alert-light border small py-2 mb-3">
-                    <i class="fa-solid fa-circle-info me-1"></i>
-                    Aparecem aqui apenas as OPs que <strong>já chegaram na Expedição</strong>.
-                    Peça que ainda está na fábrica não entra na carga.
-                </div>
-
-                <div class="table-responsive" style="max-height: 420px; overflow-y: auto;">
-                    <table class="table table-sm table-hover align-middle mb-0">
-                        <thead class="sticky-top bg-body">
-                            <tr>
-                                <th style="width:40px;"></th>
-                                <th>OP</th>
-                                <th>Obra</th>
-                                <th>Tipologia</th>
-                                <th>Descrição</th>
-                                <th class="text-center">Qtd</th>
-                                <th class="text-center">Medidas</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for op in disponiveis %}
-                            <tr>
-                                <td>
-                                    <input type="checkbox" name="ops" value="{{ op.pk }}"
-                                           class="form-check-input chk-op"
-                                           data-obra="{{ op.obra_id }}">
-                                </td>
-                                <td><strong>{{ op.codigo_formatado }}</strong></td>
-                                <td class="small">{{ op.obra.codigo }}</td>
-                                <td class="small">{{ op.codigo_esquadria|default:"—" }}</td>
-                                <td class="small text-muted">{{ op.descricao|truncatechars:44 }}</td>
-                                <td class="text-center">{{ op.quantidade }}</td>
-                                <td class="text-center small text-muted">
-                                    {% if op.largura and op.altura %}{{ op.largura }}x{{ op.altura }}{% else %}—{% endif %}
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <div class="text-center py-5 text-muted">
-                    <i class="fa-solid fa-inbox fs-1 d-block mb-2 opacity-50"></i>
-                    Nenhuma OP chegou na Expedição ainda.<br>
-                    <span class="small">As OPs aparecem aqui depois de percorrer os setores e chegar na Expedição.</span>
-                </div>
-                {% endif %}
             </div>
-        </div>
 
-        <!-- Observacao -->
-        <div class="card shadow-sm border-0 mb-3">
-            <div class="card-body">
-                <label class="form-label small fw-semibold">Observação</label>
-                <textarea name="observacao" class="form-control" rows="2"
-                          placeholder="Ex: entregar na portaria, cuidado com vidros..."></textarea>
+            <div class="col-12 col-lg-4">
+                <div class="card shadow-sm border-0 resumo-carga">
+                    <div class="card-body">
+                        <h6 class="fw-bold text-uppercase small text-muted mb-3">Resumo da carga</h6>
+                        <div class="linha"><span>OPs selecionadas</span><strong id="rOps">0</strong></div>
+                        <div class="linha"><span>Peças</span><strong id="rPecas">0</strong></div>
+                        <div class="linha"><span>Peso total</span><strong id="rPeso">0,00 kg</strong></div>
+                        <button type="submit" class="btn btn-primary w-100 mt-3" id="btnCriar">
+                            <i class="fa-solid fa-circle-check me-1"></i> Criar romaneio
+                        </button>
+                        <div class="campo-obs mt-2 text-center">
+                            Depois de criar, você bipa cada etiqueta na tela do romaneio.
+                        </div>
+                    </div>
+                </div>
             </div>
-        </div>
-
-        <div class="d-flex gap-2 justify-content-end">
-            <a href="{% url 'lista_romaneios' %}" class="btn btn-outline-secondary">Cancelar</a>
-            <button type="submit" class="btn btn-primary px-4" {% if not disponiveis %}disabled{% endif %}>
-                <i class="fa-solid fa-truck-fast me-1"></i> Criar Romaneio
-            </button>
         </div>
     </form>
-
 </div>
 
 <script>
-(function () {
-    var checks = document.querySelectorAll('.chk-op');
-    var contSel = document.getElementById('contSel');
-    var btn = document.getElementById('btnMarcarTodas');
+    (function () {
+        var checks = document.querySelectorAll('.op-check');
+        var rOps = document.getElementById('rOps');
+        var rPecas = document.getElementById('rPecas');
+        var rPeso = document.getElementById('rPeso');
+        var todas = document.getElementById('marcarTodas');
+        var btn = document.getElementById('btnCriar');
 
-    function atualizar() {
-        var n = 0;
-        checks.forEach(function (c) { if (c.checked) n++; });
-        if (contSel) contSel.textContent = n;
-    }
-
-    checks.forEach(function (c) { c.addEventListener('change', atualizar); });
-    if (btn) {
-        btn.addEventListener('click', function () {
-            var todasMarcadas = Array.prototype.every.call(checks, function (c) { return c.checked; });
-            checks.forEach(function (c) { c.checked = !todasMarcadas; });
-            btn.textContent = todasMarcadas ? 'Marcar todas' : 'Desmarcar todas';
-            atualizar();
-        });
-    }
-    atualizar();
-})();
+        function br(v) {
+            return v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+        function atualizar() {
+            var ops = 0, pecas = 0, peso = 0;
+            checks.forEach(function (c) {
+                if (c.checked) {
+                    ops++;
+                    pecas += parseInt(c.dataset.qtd || 0, 10);
+                    peso += parseFloat(c.dataset.peso || 0);
+                }
+            });
+            rOps.textContent = ops;
+            rPecas.textContent = pecas;
+            rPeso.textContent = br(peso) + ' kg';
+            btn.disabled = ops === 0;
+        }
+        checks.forEach(function (c) { c.addEventListener('change', atualizar); });
+        if (todas) {
+            todas.addEventListener('change', function () {
+                checks.forEach(function (c) { c.checked = todas.checked; });
+                atualizar();
+            });
+        }
+        atualizar();
+    })();
 </script>
 {% endblock %}

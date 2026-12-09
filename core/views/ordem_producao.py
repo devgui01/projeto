@@ -11,6 +11,8 @@ As duas origens (ERP e local) são combinadas em memória antes de paginar,
 porque o ERP responde em SQL Server e o local em Django — paginar cada uma
 isoladamente produziria páginas com quantidade errada de itens.
 """
+import logging
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -23,6 +25,8 @@ from django.views.decorators.http import require_POST
 from core.importacao_op import ErroImportacaoOP, importar_ops
 from core.models import ObraOP, RastreioOP
 from core.views.permissao import requer_rotina
+
+logger = logging.getLogger(__name__)
 
 ITENS_POR_PAGINA = 12
 
@@ -458,6 +462,73 @@ def importar_op_excel(request):
     return render(request, 'core/industria/importar_op_excel.html')
 
 
+def _finalizar_op_na_expedicao(obra_op, usuario):
+    """Finaliza a OP direto na Expedição, sem passar por cada setor.
+
+    1. Se não existe rastreio, cria já em Expedição/Concluída.
+    2. Se existe, fecha a movimentação aberta do setor atual (saída agora,
+       quantidade produzida = total da OP) e move a OP para a Expedição.
+    3. Registra a passagem pela Expedição (entrada e saída no mesmo instante).
+
+    Retorna (sucesso, mensagem).
+    """
+    from django.utils import timezone
+
+    from core.models import MovimentacaoOP, RastreioOP, SetorProducao
+
+    agora = timezone.now()
+    quantidade = int(obra_op.quantidade or 0) or 1
+    nome_exp = (SetorProducao.objects.filter(codigo='expedicao').first().nome
+                if SetorProducao.objects.filter(codigo='expedicao').exists()
+                else 'Expedição')
+
+    rastreio = RastreioOP.objects.filter(op_id=obra_op.pk).first()
+    if not rastreio:
+        rastreio = RastreioOP.objects.create(
+            op_id=obra_op.pk,
+            op_numero=obra_op.codigo_formatado or '',
+            obra=obra_op.obra.codigo if obra_op.obra else '',
+            produto=obra_op.descricao or '',
+            variante=obra_op.codigo_esquadria or '',
+            tem_vidro=bool((obra_op.vidro_descricao or '').strip()),
+            setor_atual='expedicao',
+            status='CONCLUIDA',
+            aguardando_saida=False,
+            quantidade_total=quantidade,
+        )
+    else:
+        mov_aberta = (MovimentacaoOP.objects
+                      .filter(rastreio=rastreio, data_saida__isnull=True)
+                      .order_by('-data_entrada').first())
+        if mov_aberta:
+            mov_aberta.data_saida = agora
+            mov_aberta.quantidade_produzida = mov_aberta.quantidade_produzida or quantidade
+            mov_aberta.usuario_saida = usuario
+            mov_aberta.observacao_saida = (
+                (mov_aberta.observacao_saida or '') + ' Finalizada direto na Expedição.'
+            ).strip()
+            mov_aberta.save()
+
+        rastreio.setor_atual = 'expedicao'
+        rastreio.status = 'CONCLUIDA'
+        rastreio.aguardando_saida = False
+        rastreio.save(update_fields=['setor_atual', 'status', 'aguardando_saida'])
+
+    MovimentacaoOP.objects.create(
+        rastreio=rastreio,
+        setor='expedicao',
+        setor_nome=nome_exp,
+        data_entrada=agora,
+        data_saida=agora,
+        quantidade_produzida=quantidade,
+        usuario_entrada=usuario,
+        usuario_saida=usuario,
+        observacao_entrada='Finalização direta pela tela da OP.',
+    )
+
+    return True, f'OP {obra_op.codigo_formatado} finalizada na Expedição.'
+
+
 @login_required(login_url='login')
 @requer_rotina('lista_ordem_producao')
 def detalhe_obra_op(request, obra_op_id):
@@ -466,6 +537,9 @@ def detalhe_obra_op(request, obra_op_id):
         ObraOP.objects.select_related('obra'),
         pk=obra_op_id,
     )
+    from core.models import RastreioOP
+
+    rastreio = RastreioOP.objects.filter(op_id=obra_op.pk).first()
 
     itens = list(obra_op.itens.all())
     componentes = list(obra_op.componentes.all())
@@ -488,6 +562,7 @@ def detalhe_obra_op(request, obra_op_id):
         'total_componentes': len(componentes),
         'total_vidros': len(vidros),
         'qtd_vidros': sum((vidro.quantidade or 0) for vidro in vidros),
+        'rastreio': rastreio,
     }
     return render(request, 'core/industria/detalhe_obra_op.html', context)
 
@@ -824,6 +899,110 @@ def _gerar_codigo_barras_svg(conteudo):
         )
 
     return svg_string
+
+
+@login_required(login_url='login')
+@requer_rotina('etiqueta_esquadria')
+def etiqueta_esquadria(request):
+    """Rotina de Etiqueta de Esquadria — atalho de gestão do superusuário.
+
+    Pesquisa a OP e imprime a MESMA etiqueta 104 x 50,8 mm que a mesa gera,
+    sem precisar bipar a OP no rastreio. Acesso restrito ao superusuário.
+    """
+    import re
+
+    from core.models import RastreioOP, SetorProducao
+
+    q = (request.GET.get('q') or '').strip()
+    cliente_sel = (request.GET.get('cliente') or '').strip()
+
+    qs = ObraOP.objects.select_related('obra').order_by('-pk')
+    if cliente_sel:
+        qs = qs.filter(cliente=cliente_sel)
+    if q:
+        filtro = (
+            models.Q(codigo_esquadria__icontains=q)
+            | models.Q(cliente__icontains=q)
+            | models.Q(obra_nome__icontains=q)
+            | models.Q(descricao__icontains=q)
+            | models.Q(tipologia__icontains=q)
+            | models.Q(obra__codigo__icontains=q)
+        )
+        if q.isdigit():
+            filtro |= models.Q(pk=int(q))
+        else:
+            achado = re.match(r'^\s*(\d+)\s*[-/ ]', q)
+            if achado:
+                filtro |= models.Q(pk=int(achado.group(1)))
+        qs = qs.filter(filtro)
+
+    paginator = Paginator(qs, 15)
+    page_obj = paginator.get_page(request.GET.get('pagina') or 1)
+
+    ids = [op.pk for op in page_obj]
+    rastreios = {}
+    if ids:
+        rastreios = {r.op_id: r for r in RastreioOP.objects.filter(op_id__in=ids)}
+    nomes_setor = {s.codigo: s.nome for s in SetorProducao.objects.all()}
+
+    itens = []
+    for op in page_obj:
+        r = rastreios.get(op.pk)
+        itens.append({
+            'op': op,
+            'rastreio': r,
+            'setor_nome': nomes_setor.get(r.setor_atual, r.setor_atual) if r else '',
+            'status': ('CONCLUIDA' if (r and r.status == 'CONCLUIDA')
+                       else ('EM_PRODUCAO' if r else 'SEM_RASTREIO')),
+        })
+
+    clientes = sorted(
+        {c.strip() for c in ObraOP.objects.values_list('cliente', flat=True) if c and c.strip()},
+        key=lambda t: t.upper(),
+    )
+
+    return render(request, 'core/industria/etiqueta_esquadria.html', {
+        'q': q,
+        'cliente_sel': cliente_sel,
+        'clientes': clientes,
+        'page_obj': page_obj,
+        'itens': itens,
+        'total': paginator.count,
+        'qtd_disponivel': ObraOP.objects.count(),
+    })
+
+
+@login_required(login_url='login')
+@requer_rotina('lista_ordem_producao')
+def etiqueta_caixilho(request, obra_op_id):
+    """Etiqueta física do caixilho (104 x 50,8 mm) com o QR da OP."""
+    from core.views.rastreio import _qr_svg_etiqueta
+
+    obra_op = get_object_or_404(
+        ObraOP.objects.select_related('obra'),
+        pk=obra_op_id,
+    )
+
+    mesa = (request.GET.get('mesa') or '').strip() or '—'
+    qr_svg = ''
+    try:
+        qr_svg = _qr_svg_etiqueta(_conteudo_barcode(obra_op.pk))
+    except Exception:
+        logger.exception('Falha ao gerar QR da etiqueta do caixilho (OP %s)', obra_op.pk)
+
+    try:
+        qtd_etiquetas = int(request.GET.get('qtd_etiquetas') or 1)
+    except (TypeError, ValueError):
+        qtd_etiquetas = 1
+    qtd_etiquetas = max(1, min(qtd_etiquetas, 60))
+
+    return render(request, 'core/industria/etiqueta_caixilho.html', {
+        'obra_op': obra_op,
+        'mesa': mesa,
+        'qr_svg': qr_svg,
+        'qtd_etiquetas': qtd_etiquetas,
+        'voltar_url': request.GET.get('voltar') or '/industria/producao/',
+    })
 
 
 @login_required(login_url='login')

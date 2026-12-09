@@ -5,395 +5,191 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Etiqueta de Caixilho — OP {{ obra_op.codigo_formatado }} — Mesa {{ mesa }}</title>
-    <link rel="stylesheet" href="{% static 'css/casanova.css' %}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
         /* ==================================================================
-                   ETIQUETA DE CAIXILHO - LAYOUT ESTIQUETAS CN
-                   Otimizado para ETIQUETADORA ZEBRA (térmica direta)
-           
-                   Configuração recomendada na Zebra:
-                   - Tamanho etiqueta: 104mm x 50.8mm (4" x 2") - PAISAGEM
-                   - Modo: "Page Mode" ou "Label Mode" via driver
-                   - Impressão: RAW / HTML via navegador (Chrome/Edge)
-                   - Margens da impressora: 0mm (desativar margens no driver)
-                   ================================================================== */
-        
-        /* ==== Variáveis do sistema ==== */
-        :root {
-            --cv-blue: #0b3882;
-            --cv-blue-dark: #082a5e;
-            --cv-blue-soft: #e8edf5;
-            --cv-blue-ring: rgba(11, 56, 130, 0.18);
-            --cv-green: #16a34a;
-            --cv-green-soft: #dcfce7;
-            --cv-amber: #d97706;
-            --cv-red: #dc2626;
-            --cv-text: #1f2937;
-            --cv-text-muted: #6b7280;
-            --cv-text-faint: #9ca3af;
-            --cv-line: #e5e7eb;
-            --cv-line-strong: #d1d5db;
-            --cv-surface: #ffffff;
-            --cv-surface-2: #f9fafb;
-            --cv-radius: 8px;
-            --cv-shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
-            --cv-shadow: 0 4px 12px rgba(0,0,0,0.08);
-            --cv-shadow-lg: 0 12px 24px rgba(0,0,0,0.12);
-            --cv-dur: 180ms;
-            --cv-ease: cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
+           ETIQUETA DE CAIXILHO — 104 mm (largura) x 50,8 mm (altura)
+           Layout: coluna esquerda com os dados, coluna direita MESA + QR.
+           ================================================================== */
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        
+
         html, body {
             font-family: 'Arial', 'Helvetica', sans-serif;
-            color: var(--cv-text);
-            background: #f3f4f6;
+            color: #000;
+            background: #e5e7eb;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
 
-        /* ==== Barra de ações (não imprime) ==== */
         .barra-acoes {
-            position: fixed;
-            top: 0; left: 0; right: 0;
-            display: flex;
-            gap: 12px;
-            justify-content: center;
-            padding: 16px 20px;
-            background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(243,244,246,0.95));
-            border-bottom: 1px solid var(--cv-line);
-            z-index: 100;
-            backdrop-filter: blur(8px);
+            position: fixed; top: 0; left: 0; right: 0;
+            display: flex; gap: 12px; justify-content: center;
+            padding: 12px 20px; background: #fff;
+            border-bottom: 1px solid #d1d5db; z-index: 100;
         }
         .barra-acoes button {
-            display: inline-flex;
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 11px 22px; font-size: 15px; font-weight: 700;
+            border: 0; border-radius: 6px; cursor: pointer;
+        }
+        .btn-print-main { background: #0b3882; color: #fff; }
+        .btn-secundario { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
+
+        .etiquetas-container {
+            padding: 78px 8mm 8mm;
+            display: flex; flex-direction: column; gap: 6mm; align-items: center;
+        }
+
+        .etiqueta {
+            width: 104mm;
+            height: 50.8mm;
+            background: #fff;
+            border: 0.6mm solid #000;
+            display: grid;
+            grid-template-columns: 41mm 1fr;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,.15);
+        }
+
+        /* coluna esquerda: 5 linhas */
+        .col-esq {
+            display: grid;
+            grid-template-rows: 8.4mm 12.4mm 7.2mm 8.4mm 1fr;
+            border-right: 0.4mm solid #000;
+            min-width: 0;
+        }
+        .celula {
+            display: flex;
             align-items: center;
-            gap: 8px;
-            padding: 12px 24px;
-            font-size: 1rem;
-            font-weight: 600;
-            border-radius: var(--cv-radius);
-            border: none;
-            cursor: pointer;
-            transition: all var(--cv-dur) var(--cv-ease);
+            justify-content: center;
+            text-align: center;
+            padding: 0.8mm 1.2mm;
+            border-bottom: 0.4mm solid #000;
+            overflow: hidden;
+            line-height: 1.05;
+            word-break: break-word;
         }
-        .btn-print-main {
-            background: var(--cv-blue);
-            color: #fff;
-            box-shadow: var(--cv-shadow);
+        .celula:last-child { border-bottom: none; }
+
+        .txt-codigo    { font-size: 10.5pt; font-weight: 800; letter-spacing: .2px; }
+        .txt-tipologia { font-size: 8.6pt;  font-weight: 700; text-transform: uppercase; }
+        .txt-medidas   { font-size: 9.6pt;  font-weight: 800; white-space: nowrap; }
+        .txt-cliente   { font-size: 8.2pt;  font-weight: 700; text-transform: uppercase; }
+        .txt-local     { font-size: 8.2pt;  font-weight: 600; text-transform: uppercase; }
+
+        /* coluna direita: MESA + QR */
+        .col-dir {
+            display: grid;
+            grid-template-rows: 7mm 1fr;
+            min-width: 0;
         }
-        .btn-print-main:hover {
-            background: var(--cv-blue-dark);
-            transform: translateY(-2px);
-            box-shadow: var(--cv-shadow-lg);
+        .mesa-topo {
+            display: flex; align-items: center; justify-content: center;
+            gap: 1.5mm;
+            border-bottom: 0.4mm solid #000;
+            font-size: 11pt; font-weight: 800;
+            text-transform: uppercase; letter-spacing: .6px;
         }
-        .btn-print-main:active { transform: translateY(0); }
-        .btn-secundario {
-            background: var(--cv-surface-2);
-            color: var(--cv-text-muted);
-            border: 1px solid var(--cv-line);
+        .mesa-topo b { font-size: 14pt; }
+        .qr-area {
+            display: flex; align-items: center; justify-content: center;
+            padding: 0.5mm;
+            min-height: 0;
+            overflow: hidden;
         }
-        .btn-secundario:hover {
-            background: var(--cv-surface);
-            color: var(--cv-text);
-            border-color: var(--cv-line-strong);
+        /* o QR é quadrado: ocupa toda a ALTURA disponível e centraliza */
+        /* QR quadrado de 41mm x 41mm — ocupa toda a área útil da célula */
+        .qr-area svg {
+            width: 41mm;
+            height: 41mm;
+            display: block;
+            flex: 0 0 auto;
         }
 
         @media print {
             .barra-acoes { display: none !important; }
-            @page { 
-                size: 104mm 50.8mm;
-                margin: 0; padding: 0; 
+            @page { size: 104mm 50.8mm; margin: 0; }
+            html, body {
+                margin: 0 !important; padding: 0 !important;
+                width: 104mm; background: #fff; overflow: hidden;
             }
-            body { margin: 0; padding: 0; background: #fff; }
-            .etiqueta-wrapper { page-break-after: always; }
-            .etiqueta-wrapper:last-child { page-break-after: avoid; }
-        }
-
-        /* ==== Container principal ==== */
-        .etiquetas-container {
-            padding-top: 80px;
-            display: flex;
-            flex-direction: column;
-            gap: 4mm;
-            padding: 90px 4mm 4mm;
-            align-items: center;
-        }
-
-        /* ==== Etiqueta individual - TAMANHO EXATO ZEBRA 104x50.8mm PAISAGEM ==== */
-        .etiqueta-wrapper {
-            width: 104mm;
-        }
-        .etiqueta {
-            width: 104mm;
-            height: 50.8mm;
-            border: 1px solid var(--cv-line);
-            border-radius: 2mm;
-            background: var(--cv-surface);
-            display: flex;
-            flex-direction: column;
-            font-size: 7pt;
-            line-height: 1.15;
-            overflow: hidden;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-        }
-
-        /* ==== Cabeçalho da etiqueta ==== */
-        .cabecalho-etiqueta {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 1.5mm 2.5mm;
-            border-bottom: 1pt solid var(--cv-line);
-            background: linear-gradient(90deg, var(--cv-blue-soft), var(--cv-surface));
-            min-height: 10mm;
-        }
-        .cabecalho-esquerda {
-            display: flex;
-            flex-direction: column;
-            gap: 0.5mm;
-        }
-        .cabecalho-empresa {
-            font-size: 7.5pt;
-            font-weight: 800;
-            letter-spacing: 0.6px;
-            color: var(--cv-blue);
-            text-transform: uppercase;
-        }
-        .cabecalho-op {
-            font-size: 10pt;
-            font-weight: 800;
-            color: var(--cv-text);
-        }
-        .cabecalho-direita {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            gap: 0.5mm;
-        }
-        .mesa-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 3px;
-            background: var(--cv-blue);
-            color: #fff;
-            padding: 0.6mm 2.5mm;
-            border-radius: 3px;
-            font-size: 7pt;
-            font-weight: 700;
-        }
-        .mesa-badge i { font-size: 6pt; }
-        .vidro-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 3px;
-            background: var(--cv-green-soft);
-            color: var(--cv-green);
-            padding: 0.4mm 2mm;
-            border-radius: 3px;
-            font-size: 6pt;
-            font-weight: 600;
-        }
-        .vidro-badge i { font-size: 5.5pt; }
-
-        /* ==== Layout Paisagem: 2 colunas principais ==== */
-        .corpo-etiqueta {
-            display: flex;
-            flex: 1;
-            overflow: hidden;
-        }
-
-        /* Coluna Esquerda: Dados principais (70%) */
-        .coluna-dados {
-            flex: 1;
-            min-width: 0;
-            padding: 1.5mm 2mm 1.5mm 2.5mm;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-        }
-
-        .tabela-dados {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 6.8pt;
-            line-height: 1.2;
-        }
-        .tabela-dados th.label {
-            width: 18mm;
-            text-align: left;
-            font-weight: 700;
-            font-size: 6pt;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-            color: var(--cv-text-muted);
-            padding: 0.7mm 1mm;
-            vertical-align: top;
-            background: var(--cv-surface-2);
-            border-right: 0.5pt solid var(--cv-line);
-        }
-        .tabela-dados th.label i {
-            width: 8mm;
-            text-align: center;
-            color: var(--cv-blue);
-            font-size: 6.5pt;
-        }
-        .tabela-dados td.valor {
-            text-align: left;
-            font-weight: 700;
-            font-size: 7.2pt;
-            padding: 0.7mm 1mm;
-            vertical-align: top;
-            color: var(--cv-text);
-            border-bottom: 0.5pt solid var(--cv-line-strong);
-        }
-        .tabela-dados tr:last-child td.valor { border-bottom: none; }
-
-        /* Coluna Direita: Mesa Grande (30%) */
-        .coluna-mesa {
-            width: 28mm;
-            flex-shrink: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            border-left: 1pt solid var(--cv-line);
-            background: linear-gradient(180deg, var(--cv-surface), var(--cv-surface-2));
-            padding: 2mm 1.5mm;
-        }
-        .mesa-label {
-            font-size: 6.5pt;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 1.2px;
-            color: var(--cv-text-faint);
-            margin-bottom: 1.5mm;
-        }
-        .mesa-numero {
-            font-size: 26pt;
-            font-weight: 900;
-            line-height: 1;
-            color: var(--cv-blue);
-            font-family: 'Arial Black', 'Arial', sans-serif;
-        }
-
-        /* Ajuste para impressão Zebra */
-        @media print {
-            .etiqueta-wrapper { width: 104mm; }
-            .etiqueta { 
-                width: 104mm; 
-                height: 50.8mm; 
-                border: none;
-                border-radius: 0;
+            .etiquetas-container {
+                display: block !important;
+                padding: 0 !important; margin: 0 !important; gap: 0 !important;
+            }
+            .etiqueta {
+                border: 0.4mm solid #000;
                 box-shadow: none;
+                page-break-inside: avoid;
+                break-inside: avoid;
+                page-break-after: always;
+                break-after: page;
             }
-            .cabecalho-etiqueta { border-bottom: 1pt solid #000; }
-            .coluna-mesa { border-left: 1pt solid #000; }
-            .tabela-dados th.label { border-right: 0.5pt solid #000; background: #f5f5f5; }
-            .tabela-dados td.valor { border-bottom: 0.5pt solid #ddd; }
-            .tabela-dados tr:last-child td.valor { border-bottom: none; }
-        }
-
-        /* Dark mode support */
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --cv-text: #f3f4f6;
-                --cv-text-muted: #9ca3af;
-                --cv-text-faint: #6b7280;
-                --cv-line: #374151;
-                --cv-line-strong: #4b5563;
-                --cv-surface: #1f2937;
-                --cv-surface-2: #111827;
-                --cv-blue-soft: #1e3a5f;
-                --cv-green-soft: #14532d;
+            .etiqueta:last-child {
+                page-break-after: auto;
+                break-after: auto;
             }
-            body { background: #111827; }
         }
     </style>
 </head>
 <body>
 
 <div class="barra-acoes">
-    <button type="button" onclick="window.print()" class="btn-print-main">
-        <i class="fa-solid fa-print"></i> Imprimir Todas as Etiquetas
-    </button>
-    <button type="button" class="btn-secundario" onclick="window.close()">
-        <i class="fa-solid fa-xmark"></i> Fechar
-    </button>
+    <button type="button" class="btn-print-main" onclick="imprimirEtiquetas()">Imprimir etiqueta(s)</button>
+    <button type="button" class="btn-secundario" onclick="fecharTela()">Fechar</button>
 </div>
 
-<div class="etiquetas-container" role="list" aria-label="{{ qtd_etiquetas }} etiquetas de caixilho">
+<div class="etiquetas-container">
     {% for i in ""|center:qtd_etiquetas %}
-    <div class="etiqueta-wrapper" role="listitem" data-index="{{ forloop.counter }}">
-        <div class="etiqueta">
-            <!-- Cabeçalho -->
-            <div class="cabecalho-etiqueta">
-                <div class="cabecalho-esquerda">
-                    <div class="cabecalho-empresa"><i class="fa-solid fa-industry"></i> CASANOVA ESQUADRIAS</div>
-                    <div class="cabecalho-op"><i class="fa-solid fa-hashtag"></i> OP {{ obra_op.codigo_formatado }}</div>
-                </div>
-                <div class="cabecalho-direita">
-                    <span class="mesa-badge"><i class="fa-solid fa-table-cells"></i> MESA {{ mesa }}</span>
-                    {% if tem_vidro %}
-                    <span class="vidro-badge"><i class="fa-solid fa-gem"></i> COM VIDRO</span>
-                    {% endif %}
-                </div>
+    <div class="etiqueta">
+        <div class="col-esq">
+            <div class="celula txt-codigo">{{ obra_op.codigo_formatado }}</div>
+            <div class="celula txt-tipologia">
+                {{ obra_op.tipologia|default:"—" }}{% if obra_op.sistema %} / {{ obra_op.sistema }}{% endif %}
             </div>
-
-            <!-- Corpo: 2 colunas -->
-            <div class="corpo-etiqueta">
-                <!-- Coluna Esquerda: Dados -->
-                <div class="coluna-dados">
-                    <table class="tabela-dados">
-                        <tr>
-                            <th class="label"><i class="fa-solid fa-tag"></i> TIPOLOGIA</th>
-                            <td class="valor">{{ obra_op.codigo_esquadria|default:"—" }}</td>
-                        </tr>
-                        <tr>
-                            <th class="label"><i class="fa-solid fa-layer-group"></i> SISTEMA</th>
-                            <td class="valor">{{ obra_op.tipologia|default:"—" }} {% if obra_op.sistema %} / {{ obra_op.sistema }}{% endif %}</td>
-                        </tr>
-                        <tr>
-                            <th class="label"><i class="fa-solid fa-ruler-combined"></i> MEDIDAS</th>
-                            <td class="valor">{{ obra_op.largura|default:"—" }} x {{ obra_op.altura|default:"—" }} mm</td>
-                        </tr>
-                        <tr>
-                            <th class="label"><i class="fa-solid fa-user-tie"></i> CLIENTE</th>
-                            <td class="valor">{{ obra_op.cliente|default:"—" }}</td>
-                        </tr>
-                        <tr>
-                            <th class="label"><i class="fa-solid fa-location-dot"></i> LOCAL</th>
-                            <td class="valor">{{ obra_op.localizacao|default:obra_op.vidro_localizacao|default:"—" }}</td>
-                        </tr>
-                        <tr>
-                            <th class="label"><i class="fa-solid fa-building"></i> OBRA</th>
-                            <td class="valor">{{ obra_op.obra.codigo }} - {{ obra_op.obra.nome|truncatechars:25 }}</td>
-                        </tr>
-                    </table>
-                </div>
-
-                <!-- Coluna Direita: Mesa Grande -->
-                <div class="coluna-mesa">
-                    <div class="mesa-label"><i class="fa-solid fa-table-cells"></i> MESA</div>
-                    <div class="mesa-numero">{{ mesa }}</div>
-                </div>
+            <div class="celula txt-medidas">
+                {{ obra_op.largura|default:"—" }} x {{ obra_op.altura|default:"—" }} mm
             </div>
+            <div class="celula txt-cliente">{{ obra_op.cliente|default:"—" }}</div>
+            <div class="celula txt-local">
+                {{ obra_op.localizacao|default:obra_op.vidro_localizacao|default:"—" }}
+            </div>
+        </div>
+
+        <div class="col-dir">
+            <div class="mesa-topo">MESA <b>{{ mesa }}</b></div>
+            <div class="qr-area">{% if qr_svg %}{{ qr_svg|safe }}{% endif %}</div>
         </div>
     </div>
     {% endfor %}
 </div>
 
 <script>
-    window.onload = function() {
-        setTimeout(function() {
-            window.print();
-        }, 800);
-    };
-    window.onafterprint = function() {
-        // window.close();
-    };
+    (function () {
+        var URL_VOLTAR = "{{ voltar_url|default:'/industria/producao/' }}";
+        var jaSaiu = false;
+
+        window.fecharTela = function () {
+            if (jaSaiu) return;
+            jaSaiu = true;
+            if (window.opener && !window.opener.closed) {
+                try { window.opener.location.href = URL_VOLTAR; window.opener.focus(); } catch (e) {}
+                try { window.close(); } catch (e) {}
+                setTimeout(function () { window.location.href = URL_VOLTAR; }, 400);
+                return;
+            }
+            window.location.href = URL_VOLTAR;
+        };
+
+        window.imprimirEtiquetas = function () { window.print(); };
+
+        window.addEventListener('afterprint', function () {
+            setTimeout(window.fecharTela, 700);
+        });
+
+        window.addEventListener('load', function () {
+            setTimeout(function () { window.print(); }, 700);
+        });
+    })();
 </script>
 </body>
 </html>

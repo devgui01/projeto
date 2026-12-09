@@ -2,211 +2,180 @@
 {% load static %}
 
 {% block content %}
-<div class="container-fluid py-4">
+<style>
+    .rom-kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: .6rem; margin-bottom: 1rem; }
+    @media (max-width: 1100px) { .rom-kpis { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 640px)  { .rom-kpis { grid-template-columns: repeat(2, 1fr); } }
+    .rom-kpi {
+        background: var(--cv-surface); border: 1px solid var(--cv-line);
+        border-left: 4px solid var(--cv-blue); border-radius: var(--cv-radius);
+        padding: .7rem .9rem; box-shadow: var(--cv-shadow-sm);
+    }
+    .rom-kpi .l { font-size: .6rem; text-transform: uppercase; letter-spacing: .5px; color: var(--cv-text-muted); font-weight: 800; }
+    .rom-kpi .v { font-size: 1.4rem; font-weight: 800; line-height: 1.15; }
+    .rom-kpi .s { font-size: .64rem; color: var(--cv-text-muted); }
+    .rom-kpi.aberto   { border-left-color: #64748b; }
+    .rom-kpi.carga    { border-left-color: #d97706; }
+    .rom-kpi.saiu     { border-left-color: #0b3882; }
+    .rom-kpi.entregue { border-left-color: #16a34a; }
 
+    .badge-status { padding: .18rem .55rem; border-radius: 20px; font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .3px; }
+    .rom-aberto    { background: #e5e7eb; color: #374151; }
+    .rom-carga     { background: #fef3c7; color: #b45309; }
+    .rom-saiu      { background: #dbeafe; color: #1d4ed8; }
+    .rom-entregue  { background: #dcfce7; color: #15803d; }
+    .rom-cancelado { background: #fee2e2; color: #b91c1c; }
+    .acoes-cell { white-space: nowrap; }
+    .acoes-cell a, .acoes-cell button { border: 1px solid var(--cv-line); background: var(--cv-surface); border-radius: 6px; padding: .22rem .45rem; color: var(--cv-text); }
+    .acoes-cell a:hover { border-color: var(--cv-blue); color: var(--cv-blue); }
+</style>
+
+<div class="container-fluid py-4">
     {% include 'core/partials/messages.html' %}
 
-    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <div>
-            <h1 class="page-title mb-1">Romaneio de Carga</h1>
-            <p class="page-subtitle mb-0">Agrupe as OPs que saem juntas numa entrega.</p>
-        </div>
-        <a href="{% url 'novo_romaneio' %}" class="btn-action btn-action-primary">
-            <i class="fa-solid fa-plus"></i> Novo Romaneio
-        </a>
-    </div>
+    {% url 'novo_romaneio' as url_novo %}
+    {% include 'core/partials/page_header.html' with titulo="Romaneio de Carga" subtitulo="Cargas fechadas para entrega: OPs, veículo, motorista e comprovante." acao_url=url_novo acao_texto="Novo Romaneio" acao_icone="fa-plus" %}
 
-    <!-- KPIs -->
-    <div class="row g-3 mb-3">
-        <div class="col-6 col-md-3">
-            <div class="card shadow-sm border-0 kpi-card">
-                <div class="card-body py-3">
-                    <div class="kpi-label">Abertos</div>
-                    <div class="kpi-value">{{ contagem.abertos }}</div>
-                </div>
-            </div>
+    <div class="rom-kpis">
+        <div class="rom-kpi aberto">
+            <div class="l">Abertos</div><div class="v">{{ contagem.abertos }}</div>
+            <div class="s">em montagem</div>
         </div>
-        <div class="col-6 col-md-3">
-            <div class="card shadow-sm border-0 kpi-card">
-                <div class="card-body py-3">
-                    <div class="kpi-label">Em carga</div>
-                    <div class="kpi-value">{{ contagem.em_carga }}</div>
-                </div>
-            </div>
+        <div class="rom-kpi carga">
+            <div class="l">Em carga</div><div class="v">{{ contagem.em_carga }}</div>
+            <div class="s">carregando no pátio</div>
         </div>
-        <div class="col-6 col-md-3">
-            <div class="card shadow-sm border-0 kpi-card">
-                <div class="card-body py-3">
-                    <div class="kpi-label">Saíram</div>
-                    <div class="kpi-value">{{ contagem.saiu }}</div>
-                </div>
-            </div>
+        <div class="rom-kpi saiu">
+            <div class="l">Saíram</div><div class="v">{{ contagem.saiu }}</div>
+            <div class="s">na estrada</div>
         </div>
-        <div class="col-6 col-md-3">
-            <div class="card shadow-sm border-0 kpi-card">
-                <div class="card-body py-3">
-                    <div class="kpi-label">Entregues</div>
-                    <div class="kpi-value">{{ contagem.entregue }}</div>
-                </div>
-            </div>
+        <div class="rom-kpi entregue">
+            <div class="l">Entregues</div><div class="v">{{ contagem.entregue }}</div>
+            <div class="s">com assinatura</div>
+        </div>
+        <div class="rom-kpi">
+            <div class="l">OPs na Expedição</div><div class="v">{{ na_expedicao }}</div>
+            <div class="s">{{ em_romaneio }} em romaneio · {{ disponiveis }} livres</div>
         </div>
     </div>
 
-    <!-- OPs prontas para carregar -->
-    <div class="alert alert-info d-flex align-items-center gap-2 py-2 mb-3">
-        <i class="fa-solid fa-circle-info"></i>
-        <div class="small">
-            <strong>{{ disponiveis }}</strong> OP(s) já chegaram na Expedição e estão
-            prontas para entrar num romaneio.
-            {% if disponiveis %}<a href="{% url 'novo_romaneio' %}" class="ms-1">Montar carga</a>{% endif %}
-        </div>
-    </div>
-
-    <!-- Filtros -->
     <div class="card shadow-sm border-0 mb-3">
-        <div class="card-body py-3">
-            <form method="get" class="row g-2 align-items-end">
-                <div class="col-12 col-md-6">
+        <div class="card-body py-2">
+            <form method="GET" class="row g-2 align-items-end">
+                <div class="col-12 col-md-3">
                     <label class="form-label small fw-semibold mb-1">Buscar</label>
-                    <input type="text" name="q" value="{{ query }}" class="form-control"
-                           placeholder="Romaneio, obra, motorista ou placa...">
+                    <input type="text" name="q" value="{{ query }}" class="form-control form-control-sm"
+                           placeholder="nº romaneio, obra, motorista, placa...">
                 </div>
-                <div class="col-8 col-md-3">
+                <div class="col-6 col-md-2">
                     <label class="form-label small fw-semibold mb-1">Status</label>
-                    <select name="status" class="form-select">
+                    <select name="status" class="form-select form-select-sm">
                         <option value="">Todos</option>
                         {% for valor, nome in status_opcoes %}
-                            <option value="{{ valor }}" {% if status_atual == valor %}selected{% endif %}>{{ nome }}</option>
+                        <option value="{{ valor }}" {% if status_atual == valor %}selected{% endif %}>{{ nome }}</option>
                         {% endfor %}
                     </select>
                 </div>
                 <div class="col-6 col-md-2">
                     <label class="form-label small fw-semibold mb-1">Cliente</label>
-                    <input type="text" name="participante" value="{{ participante }}" class="form-control" placeholder="Nome...">
+                    <input type="text" name="participante" value="{{ participante }}" class="form-control form-control-sm">
                 </div>
-                <div class="col-4 col-md-2">
-                    <label class="form-label small fw-semibold mb-1">Projeto</label>
-                    <input type="text" name="projeto" value="{{ projeto }}" class="form-control" placeholder="Código...">
+                <div class="col-6 col-md-1">
+                    <label class="form-label small fw-semibold mb-1">De</label>
+                    <input type="date" name="data_de" value="{{ data_de }}" class="form-control form-control-sm">
                 </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label small fw-semibold mb-1">Saída de</label>
-                    <input type="date" name="data_de" value="{{ data_de }}" class="form-control">
-                </div>
-                <div class="col-6 col-md-2">
+                <div class="col-6 col-md-1">
                     <label class="form-label small fw-semibold mb-1">Até</label>
-                    <input type="date" name="data_ate" value="{{ data_ate }}" class="form-control">
+                    <input type="date" name="data_ate" value="{{ data_ate }}" class="form-control form-control-sm">
                 </div>
-                <div class="col-4 col-md-3 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary flex-fill">
-                        <i class="fa-solid fa-magnifying-glass"></i>
+                <div class="col-12 col-md-3 d-flex gap-2">
+                    <button class="btn btn-primary btn-sm w-100" type="submit">
+                        <i class="fa-solid fa-filter me-1"></i> Filtrar
                     </button>
-                    <a href="{% url 'lista_romaneios' %}" class="btn btn-outline-secondary flex-fill">
-                        <i class="fa-solid fa-rotate"></i>
+                    <a href="{% url 'lista_romaneios' %}" class="btn btn-outline-secondary btn-sm" title="Limpar">
+                        <i class="fa-solid fa-rotate-left"></i>
                     </a>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Tabela -->
     <div class="card shadow-sm border-0">
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                
-{% include 'core/partials/tabela_largura.html' %}
-<table data-tabela-auto class="table table-hover align-middle mb-0">
-                    <thead>
-                        <tr>
-                            <th>Romaneio</th>
-                            <th>Obra</th>
-                            <th>Veículo</th>
-                            <th>Motorista</th>
-                            <th class="text-center">OPs</th>
-                            <th class="text-center">Peças</th>
-                            <th>Status</th>
-                            <th>Saída</th>
-                            <th class="text-end">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for r in romaneios %}
-                        <tr>
-                            <td><strong>{{ r.numero }}</strong></td>
-                            <td>
-                                <div class="fw-semibold">{{ r.obra.codigo }}</div>
-                                <div class="text-muted small">{{ r.obra.nome }}</div>
-                            </td>
-                            <td>{{ r.veiculo.placa|default:"—" }}</td>
-                            <td>{{ r.motorista|default:"—" }}</td>
-                            <td class="text-center">{{ r.total_ops }}</td>
-                            <td class="text-center">{{ r.total_pecas }}</td>
-                            <td><span class="rom-badge {{ r.status_classe }}">{{ r.status_nome }}</span></td>
-                            <td class="small text-muted">
-                                {% if r.data_saida %}{{ r.data_saida|date:"d/m/Y H:i" }}{% else %}—{% endif %}
-                            </td>
-                            <td class="text-end">
-                                <a href="{% url 'detalhe_romaneio' r.pk %}" class="btn btn-sm btn-outline-primary" title="Abrir">
-                                    <i class="fa-solid fa-eye"></i>
-                                </a>
-                                <a href="{% url 'imprimir_romaneio' r.pk %}" target="_blank" class="btn btn-sm btn-outline-secondary" title="Imprimir">
-                                    <i class="fa-solid fa-print"></i>
-                                </a>
-                            </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="9" class="text-center py-5 text-muted">
-                                <i class="fa-solid fa-truck-ramp-box fs-1 d-block mb-2 opacity-50"></i>
-                                Nenhum romaneio ainda.
-                                {% if disponiveis %}
-                                    Há {{ disponiveis }} OP(s) prontas na Expedição —
-                                    <a href="{% url 'novo_romaneio' %}">montar o primeiro romaneio</a>.
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+        <div class="card-header bg-transparent">
+            <h6 class="fw-bold text-uppercase small text-muted mb-0">
+                <i class="fa-solid fa-truck-ramp-box me-1"></i> Romaneios ({{ page_obj.paginator.count }})
+            </h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr class="small text-uppercase">
+                        <th>Romaneio</th>
+                        <th>Obra / Cliente</th>
+                        <th>Veículo</th>
+                        <th>Motorista</th>
+                        <th class="text-center">Status</th>
+                        <th class="text-center">OPs</th>
+                        <th class="text-end">Peças</th>
+                        <th class="text-end">Peso</th>
+                        <th class="text-center">Data</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in romaneios %}
+                    <tr>
+                        <td><a href="{% url 'detalhe_romaneio' r.pk %}" class="fw-bold">{{ r.numero }}</a></td>
+                        <td>
+                            <div class="small fw-semibold">{{ r.obra.codigo }}</div>
+                            <div class="small text-muted">{{ r.obra.cliente|default:"—"|truncatechars:28 }}</div>
+                        </td>
+                        <td class="small">{% if r.veiculo %}{{ r.veiculo.placa }}{% else %}—{% endif %}</td>
+                        <td class="small">{{ r.motorista|default:"—" }}</td>
+                        <td class="text-center"><span class="badge-status {{ r.status_classe }}">{{ r.status_nome }}</span></td>
+                        <td class="text-center small">{{ r.total_ops }}</td>
+                        <td class="text-end small">{{ r.total_pecas }}</td>
+                        <td class="text-end small">{{ r.peso_total|floatformat:2 }} kg</td>
+                        <td class="text-center small">
+                            {% if r.data_saida %}{{ r.data_saida|date:"d/m/Y" }}
+                            {% else %}{{ r.criado_em|date:"d/m/Y" }}{% endif %}
+                        </td>
+                        <td class="text-end acoes-cell">
+                            <a href="{% url 'detalhe_romaneio' r.pk %}" title="Abrir"><i class="fa-solid fa-eye"></i></a>
+                            <a href="{% url 'imprimir_romaneio' r.pk %}" target="_blank" title="Comprovante"><i class="fa-solid fa-print"></i></a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="10" class="text-center py-4 text-muted">
+                            <i class="fa-solid fa-truck-ramp-box fa-2x d-block mb-2 opacity-25"></i>
+                            Nenhum romaneio encontrado. Clique em <strong>Novo Romaneio</strong>.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <div class="card-footer bg-transparent d-flex justify-content-between align-items-center small">
+            <span class="text-muted">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+            <div class="d-flex gap-1">
+                {% if page_obj.has_previous %}
+                <a class="btn btn-sm btn-outline-secondary" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}">&laquo;</a>
+                {% endif %}
+                {% for num in page_obj.paginator.page_range %}
+                    {% if num == page_obj.number %}<span class="btn btn-sm btn-primary">{{ num }}</span>
+                    {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                    <a class="btn btn-sm btn-outline-secondary" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ num }}">{{ num }}</a>
+                    {% endif %}
+                {% endfor %}
+                {% if page_obj.has_next %}
+                <a class="btn btn-sm btn-outline-secondary" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}">&raquo;</a>
+                {% endif %}
             </div>
         </div>
+        {% endif %}
     </div>
-    {% include 'core/partials/paginacao.html' with page_obj=page_obj querystring=querystring %}
 </div>
-
-<style>
-.kpi-card { border-left: 4px solid var(--cv-blue); }
-.kpi-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--cv-text-muted); }
-.kpi-value { font-size: 1.7rem; font-weight: 800; color: var(--cv-text); line-height: 1.1; }
-.rom-badge {
-    display: inline-block; padding: 3px 11px; border-radius: 999px;
-    font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
-}
-.rom-aberto   { background: #e2e8f0; color: #334155; }
-.rom-carga    { background: #fef3c7; color: #92400e; }
-.rom-saiu     { background: #dbeafe; color: #1e40af; }
-.rom-entregue { background: #dcfce7; color: #166534; }
-.rom-cancelado{ background: #fee2e2; color: #991b1b; }
-
-/* Tabela: largura automática sem cortar conteúdo */
-[data-tabela-auto] {
-    table-layout: auto;
-    width: 100%;
-}
-[data-tabela-auto] td,
-[data-tabela-auto] th {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-}
-[data-tabela-auto].largura-fixa {
-    table-layout: fixed;
-}
-[data-tabela-auto].largura-fixa td,
-[data-tabela-auto].largura-fixa th {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: unset;
-}
-
-</style>
 {% endblock %}

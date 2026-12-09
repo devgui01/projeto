@@ -1,278 +1,338 @@
 {% extends 'core/base.html' %}
+{% load static %}
 
 {% block content %}
-<div class="container-fluid py-4">
+<style>
+    .rom-hero {
+        background: linear-gradient(135deg, #0b3882, #082a5e); color: #fff;
+        border-radius: var(--cv-radius); padding: 1rem 1.25rem;
+        display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+        box-shadow: var(--cv-shadow); margin-bottom: 1rem;
+    }
+    .rom-hero .num { font-size: 1.5rem; font-weight: 900; letter-spacing: 1px; }
+    .rom-hero .obra { font-size: .8rem; opacity: .92; }
+    .badge-status { padding: .2rem .6rem; border-radius: 20px; font-size: .7rem; font-weight: 800; text-transform: uppercase; }
+    .rom-aberto { background: #e5e7eb; color: #374151; }
+    .rom-carga { background: #fef3c7; color: #b45309; }
+    .rom-saiu { background: #dbeafe; color: #1d4ed8; }
+    .rom-entregue { background: #dcfce7; color: #15803d; }
+    .rom-cancelado { background: #fee2e2; color: #b91c1c; }
 
+    .rom-kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem; margin-bottom: 1rem; }
+    @media (max-width: 900px) { .rom-kpis { grid-template-columns: repeat(3, 1fr); } }
+    .rom-kpi { background: var(--cv-surface); border: 1px solid var(--cv-line); border-radius: var(--cv-radius); padding: .6rem .75rem; text-align: center; }
+    .rom-kpi .v { font-size: 1.25rem; font-weight: 800; color: var(--cv-blue); line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .rom-kpi .l { font-size: .58rem; text-transform: uppercase; letter-spacing: .5px; color: var(--cv-text-muted); font-weight: 800; }
+
+    .bip-card { border: 2px solid #0b3882; border-radius: var(--cv-radius); background: #eef3fb; padding: .8rem; margin-bottom: 1rem; }
+    .bip-card input.bip {
+        font-size: 22px; font-weight: 800; height: 54px; border: 2px solid #0b3882;
+        background: #fff;
+    }
+    .bip-card .dica { font-size: .68rem; color: #475569; }
+
+    .tabela-ops td { vertical-align: middle; }
+    .tabela-ops tr.conferida { background: #f0fdf4; }
+    .qtd-form input { width: 62px; text-align: center; }
+    .btn-mini { border: 1px solid var(--cv-line); background: var(--cv-surface); border-radius: 6px; padding: .22rem .45rem; color: var(--cv-text); }
+    .btn-mini:hover { border-color: var(--cv-blue); color: var(--cv-blue); }
+</style>
+
+<div class="container-fluid py-4">
     {% include 'core/partials/messages.html' %}
 
-    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div class="rom-hero">
         <div>
-            <h1 class="page-title mb-1">
-                Romaneio {{ romaneio.numero }}
-                <span class="rom-badge {{ romaneio.status_classe }} ms-2">{{ romaneio.status_nome }}</span>
-            </h1>
-            <p class="page-subtitle mb-0">
-                {{ romaneio.obra.codigo }} — {{ romaneio.obra.nome }}
-            </p>
+            <div class="num">ROMANEIO {{ romaneio.numero }}</div>
+            <div class="obra">
+                {{ romaneio.obra.codigo }} — {{ romaneio.obra.cliente|default:romaneio.obra.nome|default:"—" }}
+                {% if romaneio.veiculo %} · {{ romaneio.veiculo.placa }}{% endif %}
+                {% if romaneio.motorista %} · {{ romaneio.motorista }}{% endif %}
+            </div>
         </div>
-        <div class="d-flex gap-2">
-            <a href="{% url 'imprimir_romaneio' romaneio.pk %}" target="_blank" class="btn-action btn-action-secondary">
-                <i class="fa-solid fa-print"></i> Imprimir
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="badge-status {{ romaneio.status_classe }}">{{ romaneio.status_nome }}</span>
+
+            {% if romaneio.status == 'ABERTO' %}
+            <form method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="acao" value="status">
+                <input type="hidden" name="status" value="EM_CARGA">
+                <button class="btn btn-warning btn-sm fw-bold" type="submit">
+                    <i class="fa-solid fa-box-open me-1"></i> Iniciar carga
+                </button>
+            </form>
+            {% endif %}
+            {% if romaneio.status == 'EM_CARGA' %}
+            <form method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="acao" value="status">
+                <input type="hidden" name="status" value="SAIU">
+                <button class="btn btn-primary btn-sm fw-bold" type="submit">
+                    <i class="fa-solid fa-truck-moving me-1"></i> Saiu para entrega
+                </button>
+            </form>
+            {% endif %}
+            {% if romaneio.status in 'EM_CARGA,SAIU' %}
+            <form method="post" class="d-inline" id="formEntregue"
+                  onsubmit="var n=prompt('Quem recebeu a carga?'); if(!n){return false;} document.getElementById('recebidoEntregue').value=n; return true;">
+                {% csrf_token %}
+                <input type="hidden" name="acao" value="status">
+                <input type="hidden" name="status" value="ENTREGUE">
+                <input type="hidden" name="recebido_por" id="recebidoEntregue">
+                <button class="btn btn-success btn-sm fw-bold" type="submit">
+                    <i class="fa-solid fa-circle-check me-1"></i> Marcar entregue
+                </button>
+            </form>
+            {% endif %}
+
+            <a href="{% url 'imprimir_romaneio' romaneio.pk %}" target="_blank" class="btn btn-light btn-sm fw-bold">
+                <i class="fa-solid fa-print me-1"></i> Comprovante
             </a>
-            <a href="{% url 'lista_romaneios' %}" class="btn-action btn-action-secondary">
-                <i class="fa-solid fa-arrow-left"></i> Voltar
+            <a href="{% url 'lista_romaneios' %}" class="btn btn-outline-light btn-sm">
+                <i class="fa-solid fa-arrow-left me-1"></i> Voltar
             </a>
         </div>
     </div>
 
-    <div class="row g-3 mb-3">
-        <!-- Dados da carga -->
-        <div class="col-12 col-lg-7">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <h6 class="fw-bold text-uppercase small text-muted mb-3">Dados da carga</h6>
-                    <form method="post">
-                        {% csrf_token %}
-                        <input type="hidden" name="acao" value="editar">
-                        <div class="row g-3">
-                            <div class="col-12 col-md-6">
-                                <label class="form-label small fw-semibold">Veículo</label>
-                                <select name="veiculo" class="form-select" {% if not romaneio.pode_editar %}disabled{% endif %}>
-                                    <option value="">—</option>
-                                    {% for v in veiculos %}
-                                        <option value="{{ v.pk }}" {% if romaneio.veiculo_id == v.pk %}selected{% endif %}>
-                                            {{ v.placa }}{% if v.marca_modelo %} — {{ v.marca_modelo }}{% endif %}
-                                        </option>
+    <div class="rom-kpis">
+        <div class="rom-kpi"><div class="v">{{ romaneio.total_ops }}</div><div class="l">OPs</div></div>
+        <div class="rom-kpi"><div class="v">{{ romaneio.total_pecas }}</div><div class="l">Peças</div></div>
+        <div class="rom-kpi"><div class="v">{{ romaneio.peso_total|floatformat:2 }}</div><div class="l">Peso (kg)</div></div>
+        <div class="rom-kpi"><div class="v">{{ total_volumes }}</div><div class="l">Volumes</div></div>
+        <div class="rom-kpi"><div class="v">{{ conferidas }}/{{ romaneio.total_ops }}</div><div class="l">Conferidas</div></div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-lg-8">
+
+            {% if romaneio.pode_editar %}
+            <div class="bip-card">
+                <form method="post" id="formBip" class="d-flex gap-2 align-items-stretch">
+                    {% csrf_token %}
+                    <input type="hidden" name="acao" value="bipar">
+                    <input type="text" name="codigo" id="campoBip" class="form-control bip"
+                           placeholder="Bipe a etiqueta da esquadria..." autocomplete="off" autofocus>
+                    <button type="submit" class="btn btn-primary px-4 fw-bold"
+                            style="font-size:1.05rem; min-width:150px">
+                        <i class="fa-solid fa-barcode me-1"></i> Bipar
+                    </button>
+                </form>
+                <div class="d-flex justify-content-between mt-2">
+                    <span class="dica"><i class="fa-solid fa-circle-info me-1"></i>
+                        Cada leitura soma 1 peça na OP. Ao completar a quantidade, a OP fecha.
+                    </span>
+                    <span class="dica" id="ultimaLeitura"></span>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold text-uppercase small text-muted mb-0">
+                        <i class="fa-solid fa-boxes-stacked me-1"></i> Material da carga
+                    </h6>
+                    {% if romaneio.pode_editar %}
+                    <button class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#painelAdd">
+                        <i class="fa-solid fa-plus me-1"></i> Adicionar sem bipar
+                    </button>
+                    {% endif %}
+                </div>
+
+                {% if romaneio.pode_editar %}
+                <div class="collapse" id="painelAdd">
+                    <div class="card-body border-bottom">
+                        <form method="post" class="row g-2 align-items-end">
+                            {% csrf_token %}
+                            <input type="hidden" name="acao" value="adicionar">
+                            <div class="col-12 col-md-9">
+                                <label class="form-label small fw-semibold mb-1">OPs disponíveis na Expedição</label>
+                                <select name="ops" class="form-select form-select-sm" multiple size="5">
+                                    {% for op, ocupado in disponiveis %}
+                                    <option value="{{ op.pk }}" {% if ocupado %}disabled{% endif %}>
+                                        {{ op.codigo_formatado }} — {{ op.cliente|default:"—"|truncatechars:26 }}{% if ocupado %} (já em {{ ocupado }}){% endif %}
+                                    </option>
                                     {% endfor %}
                                 </select>
                             </div>
-                            <div class="col-12 col-md-6">
-                                <label class="form-label small fw-semibold">Motorista</label>
-                                <input type="text" name="motorista" class="form-control"
-                                       value="{{ romaneio.motorista }}" {% if not romaneio.pode_editar %}disabled{% endif %}>
+                            <div class="col-12 col-md-3">
+                                <button class="btn btn-primary btn-sm w-100" type="submit">
+                                    <i class="fa-solid fa-plus me-1"></i> Adicionar
+                                </button>
                             </div>
-                            <div class="col-12">
-                                <label class="form-label small fw-semibold">Endereço de entrega</label>
-                                <input type="text" name="endereco_entrega" class="form-control"
-                                       value="{{ romaneio.endereco_entrega }}" {% if not romaneio.pode_editar %}disabled{% endif %}>
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label class="form-label small fw-semibold">Distância (km)</label>
-                                <input type="text" name="distancia_km" class="form-control"
+                        </form>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="table-responsive">
+                    <table class="table table-hover tabela-ops mb-0">
+                        <thead>
+                            <tr class="small text-uppercase">
+                                <th>OP</th>
+                                <th>Cliente / Obra</th>
+                                <th>Esquadria</th>
+                                <th class="text-center">Qtd</th>
+                                <th class="text-end">Peso</th>
+                                <th>Localização</th>
+                                <th class="text-center">Conf.</th>
+                                <th class="text-end">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in itens %}
+                            <tr class="{% if item.conferido %}conferida{% endif %}">
+                                <td class="fw-bold small">{{ item.obra_op.codigo_formatado }}</td>
+                                <td class="small">
+                                    {{ item.obra_op.cliente|default:"—"|truncatechars:20 }}
+                                    <div class="text-muted">{{ item.obra_op.obra.codigo }}</div>
+                                </td>
+                                <td class="small">{{ item.obra_op.codigo_esquadria|default:"—"|truncatechars:16 }}</td>
+                                <td class="text-center">
+                                    {% if romaneio.pode_editar %}
+                                    <form method="post" class="qtd-form d-flex gap-1 justify-content-center">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="acao" value="qtd">
+                                        <input type="hidden" name="item_id" value="{{ item.pk }}">
+                                        <input type="number" name="quantidade" class="form-control form-control-sm"
+                                               value="{{ item.quantidade }}" min="1" max="{{ item.obra_op.quantidade|default:9999 }}">
+                                        <button type="submit" class="btn-mini" title="Salvar quantidade"><i class="fa-solid fa-check"></i></button>
+                                    </form>
+                                    {% else %}{{ item.quantidade }}{% endif %}
+                                </td>
+                                <td class="text-end small">{{ item.peso_kg|floatformat:2|default:"—" }}</td>
+                                <td class="small text-muted">{{ item.obra_op.localizacao|default:"—"|truncatechars:18 }}</td>
+                                <td class="text-center">
+                                    <form method="post" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="acao" value="conferir">
+                                        <input type="hidden" name="item_id" value="{{ item.pk }}">
+                                        <button type="submit" class="btn-mini {% if item.conferido %}text-success{% endif %}"
+                                                title="{% if item.conferido %}Desmarcar{% else %}Conferido{% endif %}">
+                                            <i class="fa-solid fa-check"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                                <td class="text-end">
+                                    {% if romaneio.pode_editar %}
+                                    <form method="post" class="d-inline" onsubmit="return confirm('Remover a OP {{ item.obra_op.codigo_formatado }}?');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="acao" value="remover">
+                                        <input type="hidden" name="item_id" value="{{ item.pk }}">
+                                        <button type="submit" class="btn-mini text-danger" title="Remover"><i class="fa-solid fa-xmark"></i></button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="8" class="text-center text-muted py-4 small">
+                                Nenhuma OP nesta carga ainda. Bipe a primeira etiqueta.
+                            </td></tr>
+                            {% endfor %}
+                        </tbody>
+                        {% if itens %}
+                        <tfoot class="table-light fw-bold small">
+                            <tr>
+                                <td colspan="3" class="text-uppercase">Total</td>
+                                <td class="text-center">{{ romaneio.total_pecas }}</td>
+                                <td class="text-end">{{ romaneio.peso_total|floatformat:2 }} kg</td>
+                                <td colspan="3"></td>
+                            </tr>
+                        </tfoot>
+                        {% endif %}
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="card shadow-sm border-0 mb-3">
+                <div class="card-body">
+                    <h6 class="fw-bold text-uppercase small text-muted mb-3">Dados da carga</h6>
+                    <form method="post" class="d-flex flex-column gap-2">
+                        {% csrf_token %}
+                        <input type="hidden" name="acao" value="editar">
+                        <label class="form-label small fw-semibold mb-0">Veículo</label>
+                        <select name="veiculo" class="form-select form-select-sm" {% if not romaneio.pode_editar %}disabled{% endif %}>
+                            <option value="">—</option>
+                            {% for v in veiculos %}
+                            <option value="{{ v.pk }}" {% if romaneio.veiculo_id == v.pk %}selected{% endif %}>
+                                {{ v.placa }} — {{ v.marca_modelo|default:"" }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <label class="form-label small fw-semibold mb-0">Motorista</label>
+                        <input type="text" name="motorista" class="form-control form-control-sm"
+                               value="{{ romaneio.motorista }}" {% if not romaneio.pode_editar %}disabled{% endif %}>
+                        <label class="form-label small fw-semibold mb-0">Endereço de entrega</label>
+                        <input type="text" name="endereco_entrega" class="form-control form-control-sm"
+                               value="{{ romaneio.endereco_entrega }}" {% if not romaneio.pode_editar %}disabled{% endif %}>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold mb-0">Distância (km)</label>
+                                <input type="text" name="distancia_km" class="form-control form-control-sm"
                                        value="{{ romaneio.distancia_km|default_if_none:'' }}" {% if not romaneio.pode_editar %}disabled{% endif %}>
                             </div>
-                            <div class="col-12 col-md-8">
-                                <label class="form-label small fw-semibold">Observação</label>
-                                <input type="text" name="observacao" class="form-control"
-                                       value="{{ romaneio.observacao }}" {% if not romaneio.pode_editar %}disabled{% endif %}>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold mb-0">Saída</label>
+                                <input type="text" class="form-control form-control-sm" disabled
+                                       value="{{ romaneio.data_saida|date:'d/m/Y H:i'|default:'—' }}">
                             </div>
                         </div>
+                        <label class="form-label small fw-semibold mb-0">Observação</label>
+                        <textarea name="observacao" class="form-control form-control-sm" rows="2" {% if not romaneio.pode_editar %}disabled{% endif %}>{{ romaneio.observacao }}</textarea>
                         {% if romaneio.pode_editar %}
-                        <button type="submit" class="btn btn-primary mt-3">
-                            <i class="fa-solid fa-floppy-disk me-1"></i> Salvar
+                        <button type="submit" class="btn btn-primary btn-sm mt-1">
+                            <i class="fa-solid fa-floppy-disk me-1"></i> Salvar dados
                         </button>
                         {% endif %}
                     </form>
                 </div>
             </div>
-        </div>
 
-        <!-- Resumo e status -->
-        <div class="col-12 col-lg-5">
-            <div class="card shadow-sm border-0 mb-3">
-                <div class="card-body">
-                    <h6 class="fw-bold text-uppercase small text-muted mb-3">Resumo</h6>
-                    <div class="d-flex justify-content-between py-2 border-bottom">
-                        <span class="text-muted">OPs na carga</span><strong>{{ romaneio.total_ops }}</strong>
-                    </div>
-                    <div class="d-flex justify-content-between py-2 border-bottom">
-                        <span class="text-muted">Total de peças</span><strong>{{ romaneio.total_pecas }}</strong>
-                    </div>
-                    <div class="d-flex justify-content-between py-2 border-bottom">
-                        <span class="text-muted">Peso total</span>
-                        <strong>{% if romaneio.peso_total %}{{ romaneio.peso_total }} kg{% else %}—{% endif %}</strong>
-                    </div>
-                    <div class="d-flex justify-content-between py-2 border-bottom">
-                        <span class="text-muted">Distância</span>
-                        <strong>{% if romaneio.distancia_km %}{{ romaneio.distancia_km }} km{% else %}—{% endif %}</strong>
-                    </div>
-                    <div class="d-flex justify-content-between py-2 border-bottom">
-                        <span class="text-muted">Criado por</span>
-                        <strong>{{ romaneio.criado_por.username|default:"—" }}</strong>
-                    </div>
-                    <div class="d-flex justify-content-between py-2">
-                        <span class="text-muted">Criado em</span>
-                        <strong>{{ romaneio.criado_em|date:"d/m/Y H:i" }}</strong>
-                    </div>
-                    {% if romaneio.data_saida %}
-                    <div class="d-flex justify-content-between py-2 border-top">
-                        <span class="text-muted">Saída</span><strong>{{ romaneio.data_saida|date:"d/m/Y H:i" }}</strong>
-                    </div>
-                    {% endif %}
-                    {% if romaneio.data_entrega %}
-                    <div class="d-flex justify-content-between py-2">
-                        <span class="text-muted">Entrega</span><strong>{{ romaneio.data_entrega|date:"d/m/Y H:i" }}</strong>
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- Mudar status -->
             <div class="card shadow-sm border-0">
                 <div class="card-body">
                     <h6 class="fw-bold text-uppercase small text-muted mb-3">Situação</h6>
                     <form method="post" class="d-flex flex-column gap-2">
                         {% csrf_token %}
                         <input type="hidden" name="acao" value="status">
-                        <select name="status" class="form-select">
+                        <select name="status" class="form-select form-select-sm">
                             {% for valor, nome in status_opcoes %}
-                                <option value="{{ valor }}" {% if romaneio.status == valor %}selected{% endif %}>{{ nome }}</option>
+                            <option value="{{ valor }}" {% if romaneio.status == valor %}selected{% endif %}>{{ nome }}</option>
                             {% endfor %}
                         </select>
-                        <input type="text" name="recebido_por" class="form-control"
-                               placeholder="Quem recebeu (ao marcar Entregue)">
-                        <button type="submit" class="btn btn-primary">
+                        <input type="text" name="recebido_por" class="form-control form-control-sm"
+                               placeholder="Quem recebeu (ao marcar Entregue)" value="{{ romaneio.recebido_por }}">
+                        <button type="submit" class="btn btn-outline-primary btn-sm">
                             <i class="fa-solid fa-arrows-rotate me-1"></i> Atualizar situação
                         </button>
                     </form>
-                    {% if romaneio.pode_editar %}
-                    <form method="post" class="mt-2"
+                    {% if romaneio.pode_editar and request.user.is_superuser %}
+                    <hr>
+                    <form method="post" action="{% url 'excluir_romaneio' romaneio.pk %}"
                           onsubmit="return confirm('Excluir o romaneio {{ romaneio.numero }}?');">
                         {% csrf_token %}
-                        <input type="hidden" name="acao" value="excluir_marker">
-                        <a href="#" class="btn btn-outline-danger w-100"
-                           onclick="if(confirm('Excluir o romaneio {{ romaneio.numero }}?')){document.getElementById('formExc').submit();}return false;">
-                            <i class="fa-solid fa-trash me-1"></i> Excluir romaneio
-                        </a>
-                    </form>
-                    <form method="post" action="{% url 'excluir_romaneio' romaneio.pk %}" id="formExc" class="d-none">
-                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                            <i class="fa-solid fa-trash me-1"></i> Excluir romaneio (superusuário)
+                        </button>
                     </form>
                     {% endif %}
                 </div>
             </div>
         </div>
     </div>
-
-    <!-- Itens -->
-    <div class="card shadow-sm border-0">
-        <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold text-uppercase small text-muted mb-0">
-                    OPs nesta carga ({{ romaneio.total_ops }})
-                </h6>
-            </div>
-
-            <div class="table-responsive">
-                <table class="table table-hover align-middle">
-                    <thead>
-                        <tr>
-                            <th>OP</th>
-                            <th>Tipologia</th>
-                            <th>Descrição</th>
-                            <th class="text-center">Qtd</th>
-                            <th class="text-center">Medidas</th>
-                            <th class="text-center">Conferido</th>
-                            <th class="text-end">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for item in itens %}
-                        <tr {% if item.conferido %}class="table-success"{% endif %}>
-                            <td><strong>{{ item.obra_op.codigo_formatado }}</strong></td>
-                            <td class="small">{{ item.tipologia|default:"—" }}</td>
-                            <td class="small text-muted">{{ item.descricao|truncatechars:46 }}</td>
-                            <td class="text-center">{{ item.quantidade }}</td>
-                            <td class="text-center small">{{ item.medidas }}</td>
-                            <td class="text-center">
-                                <form method="post" class="d-inline">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="acao" value="conferir">
-                                    <input type="hidden" name="item_id" value="{{ item.pk }}">
-                                    <button type="submit" class="btn btn-sm {% if item.conferido %}btn-success{% else %}btn-outline-secondary{% endif %}"
-                                            title="{% if item.conferido %}Desmarcar{% else %}Marcar como conferido{% endif %}">
-                                        <i class="fa-solid fa-check"></i>
-                                    </button>
-                                </form>
-                            </td>
-                            <td class="text-end">
-                                {% if romaneio.pode_editar %}
-                                <form method="post" class="d-inline"
-                                      onsubmit="return confirm('Remover esta OP do romaneio?');">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="acao" value="remover">
-                                    <input type="hidden" name="item_id" value="{{ item.pk }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">
-                                        <i class="fa-solid fa-xmark"></i>
-                                    </button>
-                                </form>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="7" class="text-center py-4 text-muted">
-                                Nenhuma OP neste romaneio.
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- Adicionar OPs -->
-            {% if romaneio.pode_editar and disponiveis %}
-            <hr class="my-4">
-            <h6 class="fw-bold text-uppercase small text-muted mb-3">
-                Adicionar OPs que chegaram na Expedição ({{ disponiveis|length }})
-            </h6>
-            <form method="post">
-                {% csrf_token %}
-                <input type="hidden" name="acao" value="adicionar">
-                <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
-                    <table class="table table-sm table-hover align-middle">
-                        <thead class="sticky-top bg-body">
-                            <tr>
-                                <th style="width:40px;"></th>
-                                <th>OP</th>
-                                <th>Obra</th>
-                                <th>Descrição</th>
-                                <th class="text-center">Qtd</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for op in disponiveis %}
-                            <tr>
-                                <td><input type="checkbox" name="ops" value="{{ op.pk }}" class="form-check-input"></td>
-                                <td><strong>{{ op.codigo_formatado }}</strong></td>
-                                <td class="small">{{ op.obra.codigo }}</td>
-                                <td class="small text-muted">{{ op.descricao|truncatechars:40 }}</td>
-                                <td class="text-center">{{ op.quantidade }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                <button type="submit" class="btn btn-primary mt-2">
-                    <i class="fa-solid fa-plus me-1"></i> Adicionar selecionadas
-                </button>
-            </form>
-            {% endif %}
-        </div>
-    </div>
-
 </div>
 
-<style>
-.rom-badge {
-    display: inline-block; padding: 4px 12px; border-radius: 999px;
-    font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
-    vertical-align: middle;
-}
-.rom-aberto   { background: #e2e8f0; color: #334155; }
-.rom-carga    { background: #fef3c7; color: #92400e; }
-.rom-saiu     { background: #dbeafe; color: #1e40af; }
-.rom-entregue { background: #dcfce7; color: #166534; }
-.rom-cancelado{ background: #fee2e2; color: #991b1b; }
-</style>
+<script>
+    (function () {
+        var campo = document.getElementById('campoBip');
+        if (!campo) return;
+        function focar() { try { campo.focus(); } catch (e) {} }
+        focar();
+        document.addEventListener('click', focar);
+        document.getElementById('formBip').addEventListener('submit', function () {
+            setTimeout(focar, 50);
+        });
+    })();
+</script>
 {% endblock %}

@@ -4,18 +4,26 @@
 <div class="container-fluid px-4 py-3">
     {% include 'core/partials/messages.html' %}
     
-    {% with rastreio=op.rastreioop_set.first %}
-    {% if rastreio %}
+    {% if somente_vidros %}
     <div class="alert alert-warning mb-3">
         <i class="fa-solid fa-triangle-exclamation me-2"></i>
-        <strong>OP em rastreio:</strong> Esta OP já está no rastreio de produção 
-        (setor atual: <strong>{{ rastreio.setor_atual_nome }}</strong>, status: {{ rastreio.get_status_display }}).
-        <br>Não é possível editar os dados da OP enquanto ela estiver em produção.
+        <strong>OP em produção:</strong> esta OP está no rastreio
+        (setor: <strong>{{ rastreio.setor_atual_nome }}</strong>).
+        É permitido alterar <strong>somente os vidros</strong>; os demais dados e o histórico de produção ficam intactos.
     </div>
-    <div class="text-end">
-        <a href="{% url 'lista_ordem_producao' %}" class="btn btn-outline-secondary">Voltar</a>
-        <a href="{% url 'rastreio_op' op_id=op.pk %}" class="btn btn-info ms-2"><i class="fa-solid fa-barcode me-1"></i> Ver Rastreio</a>
-    </div>
+    <form method="POST">
+        {% csrf_token %}
+        <div class="card mb-3">
+            <div class="card-header fw-bold">Vidros da OP {{ op.codigo_formatado }}</div>
+            <div class="card-body">
+                {% include 'core/industria/_vidros_op.html' %}
+            </div>
+        </div>
+        <div class="text-end mb-3">
+            <a href="{% url 'lista_ordem_producao' %}" class="btn btn-outline-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save me-1"></i> Salvar vidros</button>
+        </div>
+    </form>
     {% else %}
     <form method="POST">
         {% csrf_token %}
@@ -57,29 +65,7 @@
             </div>
 
             <!-- VIDROS DA OP (uma OP pode ter vários) -->
-            <div class="mt-4" id="vidros">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-semibold text-uppercase">Vidros da OP</span>
-                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="addVidro()">
-                        <i class="fa-solid fa-plus me-1"></i> Adicionar vidro
-                    </button>
-                </div>
-                {% for v in op.vidros.all %}
-                <div class="row g-2 vidro-row mb-2">
-                    <div class="col-md-4"><label class="form-label">VIDRO</label><input name="vidro_descricao_item" class="form-control" value="{{ v.descricao|default:'' }}" placeholder="Ex: Incolor 10mm"></div>
-                    <div class="col-md-2"><label class="form-label">LARGURA (mm)</label><input name="vidro_largura" type="number" class="form-control" value="{{ v.largura }}" min="0"></div>
-                    <div class="col-md-2"><label class="form-label">ALTURA (mm)</label><input name="vidro_altura" type="number" class="form-control" value="{{ v.altura }}" min="0"></div>
-                    <div class="col-md-2"><label class="form-label">QTD (etiquetas)</label><input name="vidro_quantidade" type="number" class="form-control" value="{{ v.quantidade }}" min="0"></div>
-                </div>
-                {% empty %}
-                <div class="row g-2 vidro-row mb-2">
-                    <div class="col-md-4"><label class="form-label">VIDRO</label><input name="vidro_descricao_item" class="form-control" placeholder="Ex: Incolor 10mm"></div>
-                    <div class="col-md-2"><label class="form-label">LARGURA (mm)</label><input name="vidro_largura" type="number" class="form-control" value="0" min="0"></div>
-                    <div class="col-md-2"><label class="form-label">ALTURA (mm)</label><input name="vidro_altura" type="number" class="form-control" value="0" min="0"></div>
-                    <div class="col-md-2"><label class="form-label">QTD (etiquetas)</label><input name="vidro_quantidade" type="number" class="form-control" value="0" min="0"></div>
-                </div>
-                {% endfor %}
-            </div>
+            {% include 'core/industria/_vidros_op.html' %}
         </div>
         <div class="text-end mb-3">
             <a href="{% url 'lista_ordem_producao' %}" class="btn btn-outline-secondary">Cancelar</a>
@@ -91,14 +77,34 @@
         </div>
     </form>
     {% endif %}
-    {% endwith %}
 </div>
-{% endblock %}<script>
-function addVidro(){
-    const box=document.getElementById('vidros');
-    const linha=box.querySelector('.vidro-row').cloneNode(true);
-    linha.querySelectorAll('input').forEach(i=>{ i.value = i.type==='number' ? '0' : ''; });
-    box.appendChild(linha);
-}
-</script>
+
+    <script>
+    function addVidro(){
+        const box = document.getElementById('vidros-linhas');
+        const modelo = document.getElementById('vidro-modelo');
+        if (!box || !modelo) return;
+        box.appendChild(modelo.content.cloneNode(true));
+        const linhas = box.querySelectorAll('.vidro-row');
+        const nova = linhas[linhas.length - 1];
+        const primeiro = nova.querySelector('input[name="vidro_descricao_item"]');
+        if (primeiro) primeiro.focus();
+    }
+
+    function removerVidro(btn){
+        const box = document.getElementById('vidros-linhas');
+        if (!box) return;
+        const linhas = box.querySelectorAll('.vidro-row');
+        if (linhas.length <= 1) {
+            // mantém sempre uma linha; limpa os campos em vez de remover
+            box.querySelectorAll('.vidro-row input').forEach(function(i){
+                i.value = (i.type === 'number') ? '0' : '';
+            });
+            return;
+        }
+        const linha = btn.closest('.vidro-row');
+        if (linha) linha.remove();
+    }
+    </script>
+{% endblock %}
 

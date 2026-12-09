@@ -2,544 +2,761 @@
 {% load static rastreio_extras %}
 
 {% block content %}
-<div class="mesas-tv-wrap" id="mesasWrap">
+<div class="tv" id="tv">
 
-    <!-- Header compacto (altura fixa) -->
-    <header class="mesas-tv-header">
-        <div class="mesas-tv-title">
-            <i class="fa-solid fa-table-cells me-2"></i>
-            <span>Mesas de Produção</span>
-            <span class="mesas-tv-teste">(em fase de teste)</span>
+    <!-- ===================== TOPO ===================== -->
+    <header class="tv-topo">
+        <div class="tv-titulo">
+            <i class="fa-solid fa-table-cells"></i>
+            <span>MESAS DE PRODUÇÃO</span>
+            <span class="tv-tag">AO VIVO</span>
         </div>
-        <div class="mesas-tv-date">
-            <i class="fa-regular fa-calendar me-1"></i>
-            <span id="tvDate">{{ hoje|date:"l, d/m/Y" }}</span>
-            <span class="ms-3" id="tvTime">--:--:--</span>
+        <div class="tv-centro">
+            <span class="tv-hora" id="tvHora">--:--:--</span>
+            <span class="tv-data" id="tvData">{{ hoje|date:"l, d/m/Y" }}</span>
         </div>
-        <div class="mesas-tv-refresh">
-            <i class="fa-solid fa-rotate-right spin me-1" id="refreshIcon"></i>
-            <span>Atualiza em <strong id="countdown">{{ auto_refresh_seconds }}</strong>s</span>
+        <div class="tv-atualiza">
+            <i class="fa-solid fa-rotate" id="refreshIcon"></i>
+            <span>atualiza em <strong id="countdown">{{ auto_refresh_seconds }}</strong>s</span>
+            <span class="tv-carimbo" id="ultimaAtualizacao">—</span>
         </div>
     </header>
 
-    <!-- Meta mensal compacta (altura fixa) -->
-    <section class="meta-mensal-section">
-        <div class="meta-header">
-            <div class="meta-destaque">
-                <span class="meta-destaque-label"><i class="fa-solid fa-bullseye me-2"></i>Meta Mensal</span>
-                <span class="meta-destaque-valor">25.000 kg</span>
-                <span class="meta-destaque-pct">{{ perc_meta_geral|floatformat:2 }}% atingido</span>
+    <!-- ===================== KPIs ===================== -->
+    <section class="tv-kpis">
+        <div class="kpi kpi-grande kpi-a-realizar">
+            <span class="kpi-rotulo">A REALIZAR</span>
+            <span class="kpi-valor" data-kpi="a_realizar">{{ total_a_realizar_geral|moeda }}<small>kg</small></span>
+        </div>
+
+        <div class="kpi kpi-grande kpi-produzido">
+            <span class="kpi-rotulo">PESO CONCLUÍDO</span>
+            <span class="kpi-sub">OPs finalizadas no rastreio</span>
+            <span class="kpi-valor" data-kpi="produzido">{{ total_produzido_geral|moeda }}<small>kg</small></span>
+        </div>
+
+        <div class="kpi kpi-centro">
+            <div class="kpi-barra-linha">
+                <span class="kpi-rotulo">DA META</span>
+                <div class="kpi-barra"><span id="barraMeta" style="width:0%"></span></div>
+                <span class="kpi-pct" data-kpi="perc">{{ perc_meta_geral|floatformat:2 }}%</span>
             </div>
-            <div class="meta-kpis">
-                <div class="meta-kpi meta-produzido">
-                    <span class="meta-label">Total Produzido pelas Mesas</span>
-                    <span class="meta-value">{{ total_produzido_geral|moeda }} kg</span>
+            <div class="kpi-mini-linha">
+                <div class="mini">
+                    <span class="mini-rotulo">OPs AGORA</span>
+                    <span class="mini-valor" data-kpi="ativas">{{ total_ativas }}</span>
                 </div>
-                <div class="meta-kpi meta-a-realizar">
-                    <span class="meta-label">A Realizar</span>
-                    <span class="meta-value">{{ total_a_realizar_geral|moeda }} kg</span>
+                <div class="mini">
+                    <span class="mini-rotulo">PEÇAS HOJE</span>
+                    <span class="mini-valor" data-kpi="hoje">{{ total_hoje }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="kpi kpi-grande kpi-meta">
+            <span class="kpi-rotulo">META MENSAL</span>
+            <span class="kpi-valor" data-kpi="meta">{{ meta_mensal_kg|moeda }}<small>kg</small></span>
+        </div>
+    </section>
+
+    <!-- ===================== MESAS ===================== -->
+    <main class="tv-grid" id="tvGrid">
+        {% for mesa in mesas_list %}
+        <article class="mesa {% if mesa.tem_ops_andamento %}mesa-produzindo{% endif %} {% if mesa.numero == 8 %}mesa-acm{% endif %}"
+                 data-mesa="{{ mesa.numero }}"
+                 data-produzido="{{ mesa.produzido_kg|floatformat:2 }}"
+                 style="--cor: {{ mesa.cor }}; animation-delay: calc({{ forloop.counter0 }} * 55ms);">
+
+            <div class="mesa-topo">
+                <span class="mesa-nome">{% if mesa.numero == 8 %}ACM{% else %}MESA {{ mesa.numero }}{% endif %}</span>
+                <span class="mesa-coroa" title="Mesa na frente">
+                    <i class="fa-solid fa-crown"></i>
+                </span>
+                <span class="mesa-status">{% if mesa.tem_ops_andamento %}PRODUZINDO{% else %}PARADA{% endif %}</span>
+            </div>
+
+            <div class="mesa-peso">
+                <span class="mesa-peso-valor" data-campo="produzido">{{ mesa.produzido_kg|moeda }}</span>
+                <span class="mesa-peso-un">kg</span>
+            </div>
+
+            <div class="mesa-barra">
+                <span data-campo="barra" style="width:0%"></span>
+            </div>
+
+            <div class="mesa-rodape">
+                <span class="mesa-meta">
+                    META {{ mesa.meta_kg|moeda }} kg
+                    <b data-campo="perc">{{ mesa.perc_meta|floatformat:2 }}%</b>
+                </span>
+                <span class="mesa-hoje">
+                    <i class="fa-solid fa-hammer"></i>
+                    <b data-campo="qtd_hoje">{{ mesa.qtd_hoje }}</b> hoje
+                    {% if mesa.tempo_medio_min %}· <b data-campo="tempo_medio">{{ mesa.tempo_medio_min }}</b> min/OP{% endif %}
+                </span>
+            </div>
+
+            <div class="mesa-ops" data-campo="ops">
+                {% for op in mesa.ops_andamento %}
+                <div class="op-linha" title="Cliente: {{ op.cliente }}">
+                    <span class="op-num">OP {{ op.op_numero }}</span>
+                    <span class="op-desc">{{ op.variante|default:op.cliente|truncatechars:16 }}</span>
+                    <span class="op-tempo">{{ op.minutos }} min</span>
+                </div>
+                {% empty %}
+                <div class="op-vazia">SEM PRODUÇÃO</div>
+                {% endfor %}
+            </div>
+
+            {% if mesa.numero == 8 %}
+            <div class="mesa-dev">EM DESENVOLVIMENTO</div>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </main>
+
+    <!-- ===================== GRÁFICOS ===================== -->
+    <section class="tv-graficos">
+        <div class="grafico grafico-barras">
+            <h6 class="grafico-titulo"><i class="fa-solid fa-chart-column"></i> PESO POR MESA — MÊS (vs META)</h6>
+            <div class="grafico-corpo"><canvas id="graficoMesas"></canvas></div>
+        </div>
+        <div class="grafico grafico-meta">
+            <h6 class="grafico-titulo"><i class="fa-solid fa-bullseye"></i> META DO MÊS</h6>
+            <div class="grafico-corpo grafico-donut">
+                <canvas id="graficoMeta"></canvas>
+                <div class="donut-centro">
+                    <span class="donut-pct" data-kpi="perc">{{ perc_meta_geral|floatformat:0 }}%</span>
+                    <span class="donut-legenda">atingido</span>
                 </div>
             </div>
         </div>
     </section>
-
-    <!-- Grid de mesas: ocupa toda a altura disponível, sem rolagem da página -->
-    <main class="mesas-tv-grid" id="mesasGrid">
-        {% for mesa in mesas_list %}
-        <section class="mesa-card mesa-{{ mesa.numero }} {% if mesa.tem_ops_andamento %}mesa-ativa{% endif %}" data-mesa="{{ mesa.numero }}">
-            <div class="mesa-titulo">{% if mesa.numero == 8 %}ACM{% else %}MESA {{ mesa.numero }}{% endif %}<span class="mesa-lider-badge"><i class="fa-solid fa-crown"></i> NA FRENTE</span></div>
-
-            <div class="mesa-simples">
-                <div class="mesa-dado mesa-dado-peso">
-                    <span class="mesa-dado-label">PESO</span>
-                    <span class="mesa-dado-valor">{{ mesa.produzido_kg|moeda }} <small>kg</small></span>
-                </div>
-                <div class="mesa-dado">
-                    <span class="mesa-dado-label">META</span>
-                    <span class="mesa-dado-valor">{{ mesa.meta_kg|moeda }} <small>kg</small></span>
-                </div>
-                <div class="mesa-dado mesa-dado-pct">
-                    <span class="mesa-dado-valor">{{ mesa.perc_meta|floatformat:2 }}%</span>
-                </div>
-            </div>
-
-            {% if mesa.numero == 8 %}
-            <div class="mesa-em-desenvolvimento">EM DESENVOLVIMENTO</div>
-            {% endif %}
-        </section>
-        {% endfor %}
-    </main>
-
-    <!-- Relógio (substitui o gráfico de produção por mesa) -->
-    <section class="mesas-relogio-section" id="relogioSection">
-        <div class="relogio-display" id="relogioDisplay">00:00:00</div>
-    </section>
-
-
 </div>
 
+{{ dados|json_script:"dadosMesas" }}
+
 <style>
-/* ========================================================================
-   MESAS DE PRODUÇÃO — TV 50" (1920x1080). Layout 100% fit-to-screen:
-   nenhuma rolagem da página; só a lista interna de OPs rola se necessário.
-   Usa tokens --cv-* para acompanhar tema claro/escuro.
-   ======================================================================== */
-.mesas-tv-wrap {
-    position: fixed;
-    inset: 56px 0 0 0;              /* abaixo da topbar do base.html */
-    display: flex;
-    flex-direction: column;
+/* ==========================================================================
+   TV DE MESAS — 100% fit-to-screen, sem rolagem de página.
+   Cores por mesa em --cor; tema claro/escuro pelos tokens --cv-*.
+   ========================================================================== */
+.tv {
+    position: fixed; inset: 56px 0 0 0;
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 10px 16px 12px;
     background: var(--cv-surface-2, #f8fafc);
     color: var(--cv-text, #1e293b);
-    overflow: hidden;               /* nada de scroll na página */
-}
-
-.mesas-tv-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.5rem 1.25rem;
-    background: var(--cv-surface, #fff);
-    border-bottom: 1px solid var(--cv-line, #e2e8f0);
-    flex: 0 0 auto;
-}
-.mesas-tv-title {
-    font-size: clamp(1.1rem, 1.6vw, 1.6rem);
-    font-weight: 800;
-    display: flex;
-    align-items: center;
-    color: var(--cv-text, #1e293b);
-}
-.mesas-tv-title i { color: var(--cv-blue, #0b3882); }
-.mesas-tv-teste {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.15rem 0.6rem;
-    border-radius: 999px;
-    background: rgba(217, 119, 6, 0.12);
-    border: 1px solid rgba(217, 119, 6, 0.35);
-    color: #b45309;
-    font-size: clamp(0.6rem, 0.85vw, 0.9rem);
-    font-weight: 700;
-    letter-spacing: 0.2px;
-    white-space: nowrap;
-}
-[data-bs-theme="dark"] .mesas-tv-teste { color: #fbbf24; }
-.mesas-tv-date {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    font-size: clamp(0.85rem, 1vw, 1.05rem);
-    color: var(--cv-text-muted, #64748b);
-}
-#tvTime {
-    background: var(--cv-blue-soft, rgba(11,56,130,0.08));
-    padding: 0.15rem 0.6rem;
-    border-radius: 6px;
-    color: var(--cv-blue, #0b3882);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    min-width: 92px;
-    text-align: center;
-}
-.mesas-tv-refresh {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: clamp(0.8rem, 0.9vw, 0.95rem);
-    color: var(--cv-text-muted, #64748b);
-}
-#refreshIcon.spin { animation: mesa-spin 1s linear infinite; }
-@keyframes mesa-spin { to { transform: rotate(360deg); } }
-
-/* Meta: uma linha só */
-.meta-mensal-section {
-    padding: 0.45rem 1.25rem;
-    background: var(--cv-surface, #fff);
-    border-bottom: 1px solid var(--cv-line, #e2e8f0);
-    flex: 0 0 auto;
-}
-.meta-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-}
-.meta-destaque {
-    display: flex;
-    align-items: baseline;
-    gap: 0.8rem;
-    flex-wrap: wrap;
-}
-.meta-destaque-label {
-    font-size: clamp(0.8rem, 1vw, 1.1rem);
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-    color: var(--cv-text-muted, #64748b);
-}
-.meta-destaque-label i { color: var(--cv-blue, #0b3882); }
-.meta-destaque-valor {
-    font-size: clamp(2rem, 3.5vw, 3.6rem);
-    font-weight: 900;
-    line-height: 1;
-    letter-spacing: -1px;
-    color: var(--cv-blue, #0b3882);
-    font-variant-numeric: tabular-nums;
-    text-shadow: 0 1px 2px rgba(11, 56, 130, 0.12);
-}
-[data-bs-theme="dark"] .meta-destaque-valor { color: var(--cv-accent, #4da6ff); }
-.meta-destaque-pct {
-    font-size: clamp(1rem, 1.5vw, 1.6rem);
-    font-weight: 800;
-    color: #16a34a;
-    font-variant-numeric: tabular-nums;
-}
-.meta-kpis {
-    display: flex;
-    gap: 0.6rem;
-}
-.meta-kpi {
-    display: flex;
-    align-items: baseline;
-    gap: 0.45rem;
-    padding: 0.3rem 0.7rem;
-    border: 1px solid var(--cv-line, #e2e8f0);
-    border-radius: 8px;
-    background: var(--cv-surface-2, #f8fafc);
-}
-.meta-label {
-    font-size: clamp(0.6rem, 0.7vw, 0.8rem);
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
-    color: var(--cv-text-muted, #64748b);
-}
-.meta-value {
-    font-size: clamp(0.95rem, 1.2vw, 1.4rem);
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.1;
-}
-.meta-kpi.meta-produzido .meta-value { color: #16a34a; }
-.meta-kpi.meta-a-realizar .meta-value { color: #d97706; }
-.meta-kpi.meta-percentual .meta-value { color: var(--cv-blue, #0b3882); }
-
-/* Grid: 7 mesas em 2 linhas (4 + 3) preenchendo a altura restante */
-.mesas-tv-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-    gap: 0.6rem;
-    padding: 0.6rem 1rem;
-    flex: 1 1 auto;
-    min-height: 0;                  /* permite os filhos encolherem */
-    overflow: hidden;               /* sem scroll na página */
-}
-
-/* Quadrados coloridos por mesa — um bloco cheio na cor de cada mesa */
-.mesa-card.mesa-1 { --mesa-cor: #eab308; }   /* amarelo */
-.mesa-card.mesa-2 { --mesa-cor: #16a34a; }   /* verde */
-.mesa-card.mesa-3 { --mesa-cor: #111827; }   /* preto */
-.mesa-card.mesa-4 { --mesa-cor: #dc2626; }   /* vermelho */
-.mesa-card.mesa-5 { --mesa-cor: #f97316; }   /* laranja */
-.mesa-card.mesa-6 { --mesa-cor: #2563eb; }   /* azul */
-.mesa-card.mesa-7 { --mesa-cor: #7c3aed; }   /* roxo */
-.mesa-card.mesa-8 { --mesa-cor: #8b5a2b; }   /* marrom — ACM */
-
-.mesa-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    min-height: 0;
-    min-width: 0;
-    background: var(--mesa-cor, #0b3882);
-    border: 2px solid rgba(0, 0, 0, 0.12);
-    border-radius: 14px;
-    padding: 0.7rem 0.9rem;
     overflow: hidden;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
-    color: #ffffff;                 /* legível sobre qualquer cor, inclusive amarelo */
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
-.mesa-card.mesa-3 { border-color: rgba(255, 255, 255, 0.25); }
-.mesa-card.mesa-ativa { outline: 3px solid rgba(255, 255, 255, 0.85); outline-offset: -6px; }
 
-/* Mesa na frente: pulso dourado + badge piscando */
-.mesa-card.mesa-lider {
-    outline: 5px solid #ffd60a;
-    outline-offset: -8px;
-    animation: mesa-lider-pulso 1.4s ease-in-out infinite;
-    z-index: 2;
+/* ---------- Topo ---------- */
+.tv-topo {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    gap: 12px; flex: 0 0 auto;
+    padding: 8px 18px; border-radius: 14px;
+    background: var(--cv-surface, #fff);
+    border: 1px solid var(--cv-line, #e2e8f0);
+    box-shadow: var(--cv-shadow-sm);
 }
-@keyframes mesa-lider-pulso {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 214, 10, 0.75), 0 3px 10px rgba(0,0,0,.12); }
-    50%      { box-shadow: 0 0 0 12px rgba(255, 214, 10, 0), 0 3px 10px rgba(0,0,0,.12); }
+.tv-titulo {
+    display: flex; align-items: center; gap: 12px;
+    font-size: clamp(1rem, 1.5vw, 1.5rem); font-weight: 900;
+    letter-spacing: .06em; color: var(--cv-text);
 }
-.mesa-lider-badge {
-    display: none;                  /* JS mostra só na mesa líder */
-    align-items: center;
-    gap: 0.35rem;
-    margin-left: 0.6rem;
-    padding: 0.2rem 0.55rem;
-    border-radius: 999px;
-    background: #ffd60a;
-    color: #111827;
-    font-size: clamp(0.6rem, 0.9vw, 1rem);
-    font-weight: 900;
-    letter-spacing: 0.4px;
-    text-shadow: none;
-    vertical-align: middle;
-    animation: mesa-lider-badge 1.4s ease-in-out infinite;
-}
-.mesa-card.mesa-lider .mesa-lider-badge { display: inline-flex; }
-@keyframes mesa-lider-badge { 50% { opacity: 0.45; } }
-
-.mesa-em-desenvolvimento {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 0.5rem;
-    background: rgba(17, 24, 39, 0.45);
-    border-radius: 12px;
-    font-size: clamp(1.3rem, 2.6vw, 2.8rem);
-    font-weight: 900;
-    line-height: 1.1;
-    letter-spacing: 0.5px;
+.tv-titulo i { color: rgb(var(--cv-brand-rgb)); }
+.tv-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px;
+    background: rgba(220, 38, 38, .12); color: #b91c1c;
+    font-size: .62rem; font-weight: 900; letter-spacing: .16em;
     text-transform: uppercase;
-    color: #ffffff;
-    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
-    animation: mesa-dev-pulse 2s ease-in-out infinite;
 }
-@keyframes mesa-dev-pulse { 50% { opacity: 0.55; } }
+.tv-tag::before {
+    content: ''; width: 7px; height: 7px; border-radius: 50%;
+    background: #dc2626; animation: pulso .9s ease-in-out infinite;
+}
+.tv-centro { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.tv-hora {
+    font-size: clamp(1.8rem, 3.2vw, 3rem); font-weight: 900;
+    font-variant-numeric: tabular-nums; letter-spacing: .04em;
+    color: rgb(var(--cv-brand-rgb));
+}
+.tv-data { font-size: .8rem; font-weight: 700; color: var(--cv-text-muted); text-transform: capitalize; }
+.tv-atualiza {
+    display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+    font-size: .8rem; font-weight: 600; color: var(--cv-text-muted);
+}
+.tv-carimbo { padding: 2px 8px; border-radius: 6px; background: var(--cv-surface-2); font-variant-numeric: tabular-nums; }
+#refreshIcon.girando { animation: girar 1s linear infinite; }
 
-.mesa-titulo {
-    font-size: clamp(1.2rem, 2vw, 2rem);
-    font-weight: 800;
-    letter-spacing: 0.5px;
-    line-height: 1.1;
+/* ---------- KPIs ---------- */
+.tv-kpis {
+    display: grid; grid-template-columns: 1fr 1fr 1.05fr 1fr;
+    align-items: stretch; gap: 10px; flex: 0 0 auto;
 }
-.mesa-simples {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.35rem 0.6rem;
+.kpi {
+    display: flex; flex-direction: column; justify-content: center; gap: 2px;
+    padding: 10px 18px; border-radius: 14px;
+    background: var(--cv-surface, #fff);
+    border: 1px solid var(--cv-line, #e2e8f0);
+    box-shadow: var(--cv-shadow-sm); min-width: 0;
 }
-.mesa-dado {
-    display: flex;
-    flex-direction: column;
-    gap: 0.05rem;
-    min-width: 0;
+.kpi-rotulo {
+    font-size: .66rem; font-weight: 900; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--cv-text-muted);
 }
-.mesa-dado-label {
-    font-size: clamp(0.6rem, 0.8vw, 0.85rem);
-    font-weight: 700;
-    letter-spacing: 0.6px;
-    opacity: 0.85;
-}
-.mesa-dado-valor {
-    font-size: clamp(1.3rem, 2.2vw, 2.4rem);
-    font-weight: 800;
-    line-height: 1.05;
-    font-variant-numeric: tabular-nums;
+.kpi-valor {
+    font-size: clamp(1.2rem, 2vw, 2rem); font-weight: 900; line-height: 1.05;
+    font-variant-numeric: tabular-nums; color: var(--cv-text);
     white-space: nowrap;
 }
-.mesa-dado-valor small {
-    font-size: 0.5em;
-    font-weight: 700;
-    opacity: 0.9;
+.kpi-valor small { font-size: .5em; font-weight: 800; margin-left: 4px; opacity: .7; }
+
+/* A REALIZAR e META MENSAL: mesma fonte, dominando a tela */
+.kpi-grande { justify-content: center; }
+.kpi-grande .kpi-rotulo { font-size: clamp(.7rem, 1vw, .9rem); }
+.kpi-sub {
+    font-size: clamp(.58rem, .8vw, .72rem); font-weight: 700;
+    letter-spacing: .06em; text-transform: uppercase; color: var(--cv-text-muted);
+    margin-top: -2px;
 }
-.mesa-dado-peso {
-    grid-column: 1 / -1;            /* ocupa a largura toda do quadrado */
-    align-items: center;
-    padding: 0.2rem 0 0.35rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+.kpi-grande .kpi-valor {
+    font-size: clamp(1.9rem, 3.5vw, 3.6rem);
+    font-weight: 900; letter-spacing: -.02em; line-height: 1;
 }
-.mesa-dado-peso .mesa-dado-label {
-    font-size: clamp(0.75rem, 1vw, 1.1rem);
-    letter-spacing: 1px;
+.kpi-grande .kpi-valor small { font-size: .38em; margin-left: 6px; opacity: .75; }
+.kpi-a-realizar {
+    background: linear-gradient(135deg, rgba(217,119,6,.12), rgba(217,119,6,.02));
+    border-color: rgba(217,119,6,.35);
 }
-.mesa-dado-peso .mesa-dado-valor {
-    font-size: clamp(2.2rem, 4vw, 4rem);
-    font-weight: 900;
-    line-height: 1;
-    letter-spacing: -1px;
+.kpi-a-realizar .kpi-valor { color: #b45309; }
+.kpi-produzido {
+    background: linear-gradient(135deg, rgba(22,163,74,.12), rgba(22,163,74,.02));
+    border-color: rgba(22,163,74,.32);
 }
-.mesa-dado-peso .mesa-dado-valor small {
-    font-size: 0.4em;
-    font-weight: 800;
-    letter-spacing: 0;
+.kpi-produzido .kpi-valor { color: #15803d; }
+[data-bs-theme="dark"] .kpi-produzido .kpi-valor { color: #4ade80; }
+
+.kpi-centro { justify-content: center; gap: 8px; }
+.kpi-centro .kpi-barra-linha { gap: 10px; }
+.kpi-centro .kpi-barra { height: 14px; }
+.kpi-mini-linha { display: flex; align-items: center; gap: 26px; }
+.kpi-meta {
+    background: linear-gradient(135deg, rgba(var(--cv-brand-rgb), .12), rgba(var(--cv-brand-rgb), .02));
+    border-color: rgba(var(--cv-brand-rgb), .30);
+    text-align: right;
 }
-.mesa-dado-pct {
-    align-items: flex-end;
-    justify-content: center;
+.kpi-meta .kpi-valor { color: rgb(var(--cv-brand-rgb)); }
+[data-bs-theme="dark"] .kpi-a-realizar .kpi-valor { color: #fbbf24; }
+.kpi-destaque {
+    background: linear-gradient(135deg, rgba(var(--cv-brand-rgb), .10), rgba(var(--cv-brand-rgb), .02));
+    border-color: rgba(var(--cv-brand-rgb), .25);
 }
-.mesa-dado-pct .mesa-dado-valor {
-    font-size: clamp(1.8rem, 3vw, 3rem);
+.kpi-destaque .kpi-valor { color: rgb(var(--cv-brand-rgb)); }
+.kpi-valor-ambar { color: #b45309; }
+
+.kpi-barra-linha { display: flex; align-items: center; gap: 12px; }
+.kpi-barra {
+    flex: 1 1 auto; height: 16px; border-radius: 999px; overflow: hidden;
+    background: var(--cv-line); min-width: 60px;
+}
+.kpi-barra span {
+    display: block; height: 100%; width: 0; border-radius: 999px;
+    background: linear-gradient(90deg, #16a34a, #4ade80);
+    transition: width 1.1s cubic-bezier(.16, 1, .3, 1);
+}
+.kpi-pct { font-size: clamp(1rem, 1.6vw, 1.5rem); font-weight: 900; color: #16a34a; font-variant-numeric: tabular-nums; }
+
+.kpi-menores { flex-direction: row; gap: 18px; align-items: center; }
+.mini { display: flex; flex-direction: column; line-height: 1; }
+.mini-rotulo { font-size: .58rem; font-weight: 900; letter-spacing: .12em; color: var(--cv-text-muted); }
+.mini-valor { font-size: clamp(1.1rem, 1.8vw, 1.7rem); font-weight: 900; color: rgb(var(--cv-brand-rgb)); }
+
+/* ---------- Grid de mesas ---------- */
+.tv-grid {
+    flex: 1 1 auto; min-height: 0;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 10px;
 }
 
-/* Gráfico e resumo: compactos e recolhíveis */
-.mesas-relogio-section {
-    background: #000 !important;
-    border: 2px solid #dc2626;
-    border-radius: 12px;
-    padding: 10px 20px;
-    margin-top: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 24px;
-    min-height: 80px;
+.mesa {
+    position: relative; min-width: 0; min-height: 0;
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 12px 14px; border-radius: 16px; overflow: hidden;
+    background: var(--cor, #0b3882);
+    color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35);
+    border: 2px solid rgba(0,0,0,.12);
+    box-shadow: 0 4px 14px rgba(0,0,0,.16);
+    animation: entrar .45s cubic-bezier(.16, 1, .3, 1) both;
+    transition: transform .25s var(--cv-ease, ease), box-shadow .25s var(--cv-ease, ease);
 }
-.relogio-display {
-    color: #ff2d2d;
-    font-family: 'Courier New', Courier, monospace;
-    font-weight: 900;
-    font-size: clamp(2.2rem, 5vw, 4.5rem);
-    letter-spacing: 4px;
-    text-shadow: 0 0 14px rgba(255,45,45,0.55);
-    font-variant-numeric: tabular-nums;
+.mesa:hover { transform: translateY(-3px); box-shadow: 0 10px 26px rgba(0,0,0,.25); }
+.mesa::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(120% 80% at 100% 0%, rgba(255,255,255,.22), transparent 60%);
+}
+.mesa[style*="--cor: #111827"] { border-color: rgba(255,255,255,.25); }
+
+.mesa-produzindo {
+    box-shadow: 0 0 0 4px rgba(255,255,255,.9) inset, 0 6px 18px rgba(0,0,0,.22);
+    animation: entrar .45s cubic-bezier(.16, 1, .3, 1) both, respira 2.6s ease-in-out .5s infinite;
+}
+@keyframes respira { 50% { box-shadow: 0 0 0 4px rgba(255,255,255,.55) inset, 0 6px 22px rgba(0,0,0,.28); } }
+
+.mesa-topo { display: flex; align-items: center; gap: 8px; }
+.mesa-nome {
+    font-size: clamp(1rem, 1.55vw, 1.6rem); font-weight: 900;
+    letter-spacing: .06em; white-space: nowrap;
+}
+.mesa-status {
+    margin-left: auto; padding: 2px 8px; border-radius: 999px;
+    font-size: .56rem; font-weight: 900; letter-spacing: .1em;
+    background: rgba(255,255,255,.18); color: #fff; white-space: nowrap;
+}
+.mesa-produzindo .mesa-status {
+    background: #22c55e; color: #06281a; text-shadow: none;
+}
+.mesa-produzindo .mesa-status::before {
+    content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px;
+    border-radius: 50%; background: #06281a; animation: pulso .9s ease-in-out infinite;
+}
+.mesa-coroa { display: none; font-size: clamp(.8rem, 1.1vw, 1.1rem); color: #ffd60a; }
+.mesa-lider .mesa-coroa { display: inline-flex; animation: balanca 1.8s ease-in-out infinite; }
+.mesa-lider {
+    outline: 4px solid #ffd60a; outline-offset: -8px;
+}
+.mesa-lider::before {
+    content: ''; position: absolute; inset: -40%; z-index: 0; pointer-events: none;
+    background: conic-gradient(from 0deg, transparent 0 70%, rgba(255,214,10,.35) 85%, transparent 100%);
+    animation: brilho 3.4s linear infinite;
 }
 
-@media (max-width: 1400px), (max-height: 800px) {
-    .mesas-tv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); }
-    .meta-header h3 { white-space: normal; }
-    .mesas-relogio-section { min-height: 60px; padding: 6px 14px; }
+.mesa-peso {
+    display: flex; align-items: baseline; gap: 6px;
+    font-variant-numeric: tabular-nums; line-height: 1;
+    padding: 2px 0 4px;
+    border-bottom: 1px solid rgba(255,255,255,.3);
 }
-@media (max-width: 900px) {
-    .mesas-tv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: minmax(180px, 1fr); overflow-y: auto; }
-    .mesas-tv-date { display: none; }
-    .meta-kpis { flex-wrap: wrap; }
+.mesa-peso-valor {
+    font-size: clamp(2.1rem, 4vw, 4.2rem); font-weight: 900; letter-spacing: -.03em;
 }
+.mesa-peso-un { font-size: clamp(.75rem, 1.1vw, 1rem); font-weight: 800; opacity: .85; }
+
+.mesa-barra {
+    height: 12px; border-radius: 999px; overflow: hidden;
+    background: rgba(0,0,0,.22);
+}
+.mesa-barra span {
+    display: block; height: 100%; width: 0; border-radius: 999px;
+    background: rgba(255,255,255,.92);
+    transition: width 1.2s cubic-bezier(.16, 1, .3, 1);
+}
+.mesa-produzindo .mesa-barra span { background: #fff; }
+
+.mesa-rodape {
+    display: flex; flex-wrap: wrap; gap: 4px 12px;
+    font-size: clamp(.6rem, .82vw, .8rem); font-weight: 700; opacity: .95;
+}
+.mesa-rodape b { font-weight: 900; }
+
+.mesa-ops {
+    flex: 1 1 auto; min-height: 0; overflow: hidden;
+    display: flex; flex-direction: column; gap: 3px;
+    margin-top: 2px;
+}
+.op-linha {
+    display: flex; align-items: center; gap: 8px;
+    padding: 3px 8px; border-radius: 8px;
+    background: rgba(0,0,0,.22);
+    font-size: clamp(.62rem, .82vw, .8rem); font-weight: 700;
+    animation: desliza .5s cubic-bezier(.16, 1, .3, 1) both;
+}
+.op-num { font-weight: 900; white-space: nowrap; }
+.op-desc { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .9; }
+.op-tempo { font-variant-numeric: tabular-nums; background: rgba(255,255,255,.2); padding: 1px 6px; border-radius: 999px; }
+.op-vazia {
+    display: flex; align-items: center; justify-content: center; height: 100%;
+    font-size: clamp(.6rem, .85vw, .8rem); font-weight: 800; letter-spacing: .12em;
+    opacity: .55;
+}
+.mesa-dev {
+    position: absolute; inset: 0; z-index: 2;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    background: rgba(17, 24, 39, .55); padding: 8px;
+    font-size: clamp(.8rem, 1.4vw, 1.5rem); font-weight: 900; letter-spacing: .06em;
+    text-transform: uppercase; color: #fff;
+    animation: pulso 2.4s ease-in-out infinite;
+}
+
+/* ---------- Gráficos ---------- */
+.tv-graficos {
+    flex: 0 0 24vh; min-height: 150px;
+    display: grid; grid-template-columns: 1fr 300px; gap: 10px;
+}
+.grafico {
+    display: flex; flex-direction: column; min-height: 0;
+    padding: 8px 14px 10px; border-radius: 14px;
+    background: var(--cv-surface, #fff);
+    border: 1px solid var(--cv-line, #e2e8f0);
+    box-shadow: var(--cv-shadow-sm);
+}
+.grafico-titulo {
+    display: flex; align-items: center; gap: 8px;
+    margin: 0 0 4px; font-size: .68rem; font-weight: 900;
+    letter-spacing: .12em; text-transform: uppercase; color: var(--cv-text-muted);
+}
+.grafico-titulo i { color: rgb(var(--cv-brand-rgb)); }
+.grafico-corpo { position: relative; flex: 1 1 auto; min-height: 0; }
+.grafico-corpo canvas { max-width: 100%; max-height: 100%; }
+.grafico-donut { display: flex; align-items: center; justify-content: center; }
+.donut-centro {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; pointer-events: none;
+}
+.donut-pct { font-size: clamp(1.2rem, 2vw, 1.9rem); font-weight: 900; color: rgb(var(--cv-brand-rgb)); font-variant-numeric: tabular-nums; }
+.donut-legenda { font-size: .58rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--cv-text-muted); }
+
+/* ---------- Animações ---------- */
+@keyframes entrar { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes desliza { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@keyframes girar { to { transform: rotate(360deg); } }
+@keyframes pulso { 50% { opacity: .35; } }
+@keyframes brilho { to { transform: rotate(360deg); } }
+@keyframes balanca { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
 
 @media (prefers-reduced-motion: reduce) {
-    #refreshIcon.spin { animation: none !important; }
+    .mesa, .mesa-produzindo, .op-linha, .mesa-dev, .tv-tag::before,
+    .mesa-lider::before, .mesa-lider .mesa-coroa, #refreshIcon.girando {
+        animation: none !important;
+    }
+}
+
+/* ---------- Telas menores (monitor da fábrica / tablet) ---------- */
+@media (max-width: 1500px), (max-height: 850px) {
+    .tv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi-centro { grid-column: span 2; }
+    .tv-graficos { flex-basis: 20vh; }
+}
+@media (max-width: 1100px) {
+    .tv { position: static; inset: auto; overflow: visible; }
+    .tv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: minmax(200px, auto); }
+    .tv-graficos { grid-template-columns: 1fr; flex-basis: auto; }
+    .tv-topo { grid-template-columns: 1fr; text-align: center; gap: 6px; }
+    .tv-atualiza { justify-content: center; }
 }
 </style>
 
+<script src="{% static 'js/chart.umd.min.js' %}"></script>
 <script>
 (function () {
     'use strict';
 
-    var REFRESH_SECONDS = {{ auto_refresh_seconds }};
-    var countdown = REFRESH_SECONDS;
-    var countdownEl = document.getElementById('countdown');
-    var refreshIcon = document.getElementById('refreshIcon');
-    var tvTime = document.getElementById('tvTime');
-    var tvDate = document.getElementById('tvDate');
+    var DADOS = JSON.parse(document.getElementById('dadosMesas').textContent);
+    var URL_DADOS = "{{ url_dados }}";
+    var REFRESH = {{ auto_refresh_seconds }};
+    var FMT = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    var FMT0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 
-    // Destaca a mesa que está na frente (maior kg produzido).
-    // Lê o número direto do card, então funciona no load e a cada auto-refresh.
-    function atualizarLider() {
-        var cards = Array.prototype.slice.call(document.querySelectorAll('.mesa-card'));
-        var melhor = null;
-        var maior = -1;
-        cards.forEach(function (card) {
-            card.classList.remove('mesa-lider');
-            var el = card.querySelector('.mesa-dado-peso .mesa-dado-valor');
-            if (!el) return;
-            var texto = el.textContent.replace(/[^\d,]/g, '').replace(/\./g, '').replace(',', '.');
-            var valor = parseFloat(texto) || 0;
-            card.dataset.peso = String(valor);
-            if (valor > maior) { maior = valor; melhor = card; }
-        });
-        if (melhor && maior > 0) melhor.classList.add('mesa-lider');
-    }
+    var reduzirMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    function updateClock() {
-        var now = new Date();
-        if (tvTime) tvTime.textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        if (tvDate) {
-            var d = now.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
-            tvDate.textContent = d.charAt(0).toUpperCase() + d.slice(1);
+    // ---------------- relógio ----------------
+    var elHora = document.getElementById('tvHora');
+    var elData = document.getElementById('tvData');
+    function relogio() {
+        var agora = new Date();
+        if (elHora) elHora.textContent = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        if (elData) {
+            var d = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+            elData.textContent = d.charAt(0).toUpperCase() + d.slice(1);
         }
     }
-    updateClock();
-    setInterval(updateClock, 1000);
+    relogio(); setInterval(relogio, 1000);
 
-    function updateCountdown() {
-        if (countdownEl) countdownEl.textContent = countdown;
-        var next = document.getElementById('nextRefresh');
-        if (next) next.textContent = countdown + 's';
+    // ---------------- contador animado ----------------
+    function animarNumero(el, de, para, casas) {
+        if (!el) return;
+        if (reduzirMovimento) { el.textContent = casas ? FMT.format(para) : FMT0.format(para); return; }
+        var inicio = null, dur = 900;
+        function passo(t) {
+            if (!inicio) inicio = t;
+            var p = Math.min((t - inicio) / dur, 1);
+            var suave = 1 - Math.pow(1 - p, 3);
+            var v = de + (para - de) * suave;
+            el.textContent = casas ? FMT.format(v) : FMT0.format(v);
+            if (p < 1) requestAnimationFrame(passo);
+        }
+        requestAnimationFrame(passo);
     }
 
-    function refreshPage() {
-        if (refreshIcon) refreshIcon.classList.add('spin');
-        var timeStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        document.querySelectorAll('[id^="lastUpdate"]').forEach(function (el) { el.textContent = timeStr; });
+    function animarKpi(el, para) {
+        if (!el || !el.childNodes.length) return;
+        var alvo = el.childNodes[0];
+        if (reduzirMovimento) { alvo.nodeValue = FMT.format(para); return; }
+        var inicio = null, dur = 1000;
+        function passo(t) {
+            if (!inicio) inicio = t;
+            var p = Math.min((t - inicio) / dur, 1);
+            var suave = 1 - Math.pow(1 - p, 3);
+            alvo.nodeValue = FMT.format(para * suave);
+            if (p < 1) requestAnimationFrame(passo);
+        }
+        requestAnimationFrame(passo);
+    }
 
-        fetch(window.location.href, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            cache: 'no-cache'
-        })
-        .then(function (r) { return r.text(); })
-        .then(function (html) {
-            var doc = new DOMParser().parseFromString(html, 'text/html');
-            document.querySelectorAll('.mesa-card').forEach(function (card) {
-                var novo = doc.querySelector('.mesa-card[data-mesa="' + card.dataset.mesa + '"]');
-                if (novo) card.innerHTML = novo.innerHTML;
+    // ---------------- gráficos ----------------
+    var graficoMesas = null, graficoMeta = null;
+
+    function criarGraficos(dados) {
+        if (typeof Chart === 'undefined') return;
+
+        Chart.defaults.font.family = "'Nunito', 'Segoe UI', sans-serif";
+        Chart.defaults.font.weight = '700';
+        Chart.defaults.color = getComputedStyle(document.body).color;
+
+        var ctxBar = document.getElementById('graficoMesas');
+        if (ctxBar) {
+            graficoMesas = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: dados.grafico.labels,
+                    datasets: [
+                        {
+                            label: 'Produzido (kg)',
+                            data: dados.grafico.produzido,
+                            backgroundColor: dados.grafico.cores,
+                            borderRadius: 6,
+                            borderSkipped: false,
+                            maxBarThickness: 46,
+                        },
+                        {
+                            label: 'Meta (kg)',
+                            data: dados.grafico.meta,
+                            backgroundColor: 'rgba(148, 163, 184, .35)',
+                            borderColor: 'rgba(100, 116, 139, .8)',
+                            borderWidth: 2,
+                            borderDash: [6, 4],
+                            borderRadius: 6,
+                            borderSkipped: false,
+                            maxBarThickness: 46,
+                            type: 'bar',
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: reduzirMovimento ? false : { duration: 900, easing: 'easeOutCubic' },
+                    plugins: {
+                        legend: { position: 'top', labels: { boxWidth: 12, boxHeight: 12, usePointStyle: true, font: { size: 10 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: function (c) { return c.dataset.label + ': ' + FMT.format(c.parsed.y) + ' kg'; }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(148, 163, 184, .18)' },
+                            ticks: { font: { size: 10 }, callback: function (v) { return FMT0.format(v); } }
+                        }
+                    }
+                }
             });
-            var novaMeta = doc.querySelector('.meta-kpis');
-            if (novaMeta) document.querySelector('.meta-kpis').innerHTML = novaMeta.innerHTML;
-            var novoPct = doc.querySelector('.meta-destaque-pct');
-            if (novoPct) {
-                var pctAtual = document.querySelector('.meta-destaque-pct');
-                if (pctAtual) pctAtual.textContent = novoPct.textContent;
-            }
-            atualizarLider();
-            countdown = REFRESH_SECONDS;
-            updateCountdown();
-            if (refreshIcon) refreshIcon.classList.remove('spin');
-        })
-        .catch(function (err) { console.error('Erro ao atualizar:', err); location.reload(); });
+        }
+
+        var ctxDonut = document.getElementById('graficoMeta');
+        if (ctxDonut) {
+            graficoMeta = new Chart(ctxDonut, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Produzido', 'A realizar'],
+                    datasets: [{
+                        data: [dados.kpis.produzido, Math.max(0, dados.kpis.meta - dados.kpis.produzido)],
+                        backgroundColor: ['#16a34a', 'rgba(148, 163, 184, .28)'],
+                        borderWidth: 0,
+                        cutout: '72%',
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: reduzirMovimento ? false : { duration: 1000, easing: 'easeOutCubic' },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: function (c) { return c.label + ': ' + FMT.format(c.parsed) + ' kg'; } } }
+                    }
+                }
+            });
+        }
     }
 
-    atualizarLider();
-    setInterval(function tick() {
+    // ---------------- barras e destaques ----------------
+    function aplicarEstados(dados) {
+        // KPI geral
+        var barraMeta = document.getElementById('barraMeta');
+        if (barraMeta) barraMeta.style.width = Math.max(0, Math.min(100, dados.kpis.perc)) + '%';
+
+        // líder (maior peso)
+        var cards = Array.prototype.slice.call(document.querySelectorAll('.mesa'));
+        var lider = null, maior = -1;
+        cards.forEach(function (card) {
+            var v = parseFloat(card.dataset.produzido || '0') || 0;
+            card.classList.remove('mesa-lider');
+            if (v > maior) { maior = v; lider = card; }
+        });
+        if (lider && maior > 0) lider.classList.add('mesa-lider');
+
+        // barras internas
+        dados.mesas.forEach(function (m) {
+            var card = document.querySelector('.mesa[data-mesa="' + m.numero + '"]');
+            if (!card) return;
+            var barra = card.querySelector('[data-campo="barra"]');
+            if (barra) barra.style.width = Math.max(0, Math.min(100, m.perc)) + '%';
+        });
+    }
+
+    // ---------------- atualização ----------------
+    function pintarKpis(k) {
+        var a = document.querySelector('[data-kpi="a_realizar"]');
+        var prod = document.querySelector('[data-kpi="produzido"]');
+        var pc = document.querySelector('[data-kpi="perc"]');
+        var at = document.querySelector('[data-kpi="ativas"]');
+        var hj = document.querySelector('[data-kpi="hoje"]');
+        if (a) a.childNodes[0].nodeValue = FMT.format(k.a_realizar);
+        if (prod) prod.childNodes[0].nodeValue = FMT.format(k.produzido);
+        if (pc) pc.textContent = FMT.format(k.perc) + '%';
+        if (at) at.textContent = k.ativas;
+        if (hj) hj.textContent = k.hoje;
+
+        var donutPct = document.querySelector('.donut-pct');
+        if (donutPct) donutPct.textContent = Math.round(k.perc) + '%';
+    }
+
+    function pintarMesas(mesas) {
+        mesas.forEach(function (m) {
+            var card = document.querySelector('.mesa[data-mesa="' + m.numero + '"]');
+            if (!card) return;
+            card.dataset.produzido = m.produzido;
+
+            var elPeso = card.querySelector('[data-campo="produzido"]');
+            if (elPeso) elPeso.textContent = FMT.format(m.produzido);
+
+            var elPerc = card.querySelector('[data-campo="perc"]');
+            if (elPerc) elPerc.textContent = FMT.format(m.perc) + '%';
+
+            var elHoje = card.querySelector('[data-campo="qtd_hoje"]');
+            if (elHoje) elHoje.textContent = FMT0.format(m.qtd_hoje);
+
+            var elTempo = card.querySelector('[data-campo="tempo_medio"]');
+            if (elTempo) elTempo.textContent = m.tempo_medio;
+
+            card.classList.toggle('mesa-produzindo', !!m.ativa);
+            var status = card.querySelector('.mesa-status');
+            if (status) status.textContent = m.ativa ? 'PRODUZINDO' : 'PARADA';
+
+            var barra = card.querySelector('[data-campo="barra"]');
+            if (barra) barra.style.width = Math.max(0, Math.min(100, m.perc)) + '%';
+
+            var boxOps = card.querySelector('[data-campo="ops"]');
+            if (boxOps) {
+                if (!m.ops || !m.ops.length) {
+                    boxOps.innerHTML = '<div class="op-vazia">SEM PRODUÇÃO</div>';
+                } else {
+                    boxOps.innerHTML = m.ops.map(function (op) {
+                        return '<div class="op-linha">' +
+                            '<span class="op-num">OP ' + op.op_numero + '</span>' +
+                            '<span class="op-desc">' + (op.variante || op.cliente || '') + '</span>' +
+                            '<span class="op-tempo">' + op.minutos + ' min</span>' +
+                            '</div>';
+                    }).join('');
+                }
+            }
+        });
+    }
+
+    function atualizarGraficos(dados) {
+        if (graficoMesas) {
+            graficoMesas.data.datasets[0].data = dados.grafico.produzido;
+            graficoMesas.data.datasets[0].backgroundColor = dados.grafico.cores;
+            graficoMesas.data.datasets[1].data = dados.grafico.meta;
+            graficoMesas.update();
+        }
+        if (graficoMeta) {
+            graficoMeta.data.datasets[0].data = [
+                dados.kpis.produzido,
+                Math.max(0, dados.kpis.meta - dados.kpis.produzido)
+            ];
+            graficoMeta.update();
+        }
+    }
+
+    var countdown = REFRESH;
+    var elCountdown = document.getElementById('countdown');
+    var elCarimbo = document.getElementById('ultimaAtualizacao');
+    var icone = document.getElementById('refreshIcon');
+
+    function marcarHora() {
+        if (elCarimbo) elCarimbo.textContent = new Date().toLocaleTimeString('pt-BR');
+    }
+
+    function atualizar() {
+        if (icone) icone.classList.add('girando');
+        fetch(URL_DADOS, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-cache' })
+            .then(function (r) { return r.json(); })
+            .then(function (dados) {
+                pintarKpis(dados.kpis);
+                pintarMesas(dados.mesas);
+                atualizarGraficos(dados);
+                aplicarEstados(dados);
+                marcarHora();
+                countdown = REFRESH;
+                if (elCountdown) elCountdown.textContent = countdown;
+                if (icone) icone.classList.remove('girando');
+            })
+            .catch(function () {
+                if (icone) icone.classList.remove('girando');
+                // Se a rede caiu de vez, recarrega a página inteira.
+                setTimeout(function () { location.reload(); }, 5000);
+            });
+    }
+
+    // ---------------- boot ----------------
+    criarGraficos(DADOS);
+    requestAnimationFrame(function () { aplicarEstados(DADOS); });
+    animarKpi(document.querySelector('[data-kpi="a_realizar"]'), DADOS.kpis.a_realizar);
+    animarKpi(document.querySelector('[data-kpi="produzido"]'), DADOS.kpis.produzido);
+    marcarHora();
+
+    setInterval(function () {
         countdown--;
-        updateCountdown();
-        if (countdown <= 0) { countdown = REFRESH_SECONDS; refreshPage(); }
+        if (elCountdown) elCountdown.textContent = Math.max(countdown, 0);
+        if (countdown <= 0) atualizar();
     }, 1000);
 
-    // Wake Lock: mantém a TV ligada
+    // ---------------- TV: não dormir, não dar zoom ----------------
     if ('wakeLock' in navigator) {
         var wakeLock = null;
-        function requestWakeLock() {
-            navigator.wakeLock.request('screen').then(function (lock) {
-                wakeLock = lock;
-                lock.addEventListener('release', function () { wakeLock = null; });
-            }).catch(function () {});
+        function pedirWakeLock() {
+            navigator.wakeLock.request('screen')
+                .then(function (lock) {
+                    wakeLock = lock;
+                    lock.addEventListener('release', function () { wakeLock = null; });
+                }).catch(function () {});
         }
-        requestWakeLock();
+        pedirWakeLock();
         document.addEventListener('visibilitychange', function () {
-            if (!document.hidden && wakeLock === null) requestWakeLock();
+            if (!document.hidden && wakeLock === null) pedirWakeLock();
         });
     }
-
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'r' || e.key === 'R') { e.preventDefault(); refreshPage(); }
-    });
     document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
     document.addEventListener('dblclick', function (e) { e.preventDefault(); });
-
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'r' || e.key === 'R') { e.preventDefault(); atualizar(); }
+    });
 })();
-
-    // Relógio: hora atual
-    (function () {
-        var el = document.getElementById('relogioDisplay');
-        if (!el) return;
-        function tick() {
-            var agora = new Date();
-            el.textContent = agora.toLocaleTimeString('pt-BR', {
-                hour: '2-digit', minute: '2-digit', second: '2-digit'
-            });
-        }
-        tick();
-        setInterval(tick, 1000);
-    })();
 </script>
 {% endblock %}

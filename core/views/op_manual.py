@@ -155,27 +155,49 @@ def _salvar_componentes(op, post):
 
 
 def _salvar_vidros(op, post):
-    """Salva vidros da OP. Retorna (sucesso, erros)."""
+    """Salva vidros da OP. Retorna (sucesso, erros).
+
+    A grade é recriada do zero a cada save. O estado da etiqueta
+    (`etiqueta_retirada`) é preservado casando descrição + dimensões, para
+    editar um vidro não devolver a etiqueta já retirada para "pendente".
+    """
     erros = []
+
     def campo(nome, i, padrao=''):
         lista = post.getlist(nome)
         return lista[i] if i < len(lista) else padrao
 
+    anteriores = {}
+    for v in op.vidros.all():
+        chave = ((v.descricao or '').strip().lower(), v.largura, v.altura)
+        anteriores[chave] = (v.etiqueta_retirada, v.etiqueta_retirada_em, v.etiqueta_retirada_por_id)
+    op.vidros.all().delete()
+
     vdescs = post.getlist('vidro_descricao_item')
     for i, desc in enumerate(vdescs):
-        if not (desc or campo('vidro_largura', i)).strip():
+        desc = (desc or '').strip()
+        largura = _to_int(campo('vidro_largura', i))
+        altura = _to_int(campo('vidro_altura', i))
+        # Ignora linhas totalmente em branco (linha vazia que fica no formulário)
+        if not desc and not largura and not altura:
             continue
         try:
+            retirada, retirada_em, retirada_por = anteriores.get(
+                (desc.lower(), largura, altura), (False, None, None)
+            )
             ObraOPVidro.objects.create(
                 op=op,
                 posicao=i,
                 codigo=campo('vidro_codigo', i).strip()[:50],
-                descricao=desc or '',
+                descricao=desc[:255],
                 cor=campo('vidro_cor', i).strip()[:100],
-                quantidade=_to_int(campo('vidro_quantidade', i), 1),
-                largura=_to_int(campo('vidro_largura', i)),
-                altura=_to_int(campo('vidro_altura', i)),
+                quantidade=max(1, _to_int(campo('vidro_quantidade', i), 1)),
+                largura=largura,
+                altura=altura,
                 observacao=campo('vidro_obs', i).strip()[:255],
+                etiqueta_retirada=retirada,
+                etiqueta_retirada_em=retirada_em,
+                etiqueta_retirada_por_id=retirada_por,
             )
         except Exception as e:
             erros.append(f'Vidro linha {i+1}: {e}')
@@ -255,15 +277,24 @@ def editar_op_manual(request, obra_op_id):
         messages.error(request, 'OP não encontrada.')
         return redirect('lista_ordem_producao')
 
-    # Verifica se a OP já entrou no rastreio
+    # OP em producao: permitido editar SOMENTE os vidros. Os demais campos
+    # (e o proprio rastreio) permanecem intocados — a producao ja usa esses
+    # dados e altera-los no meio do fluxo geraria divergencia no historico.
     rastreio = RastreioOP.objects.filter(op_id=op.pk).first()
-    if rastreio:
-        messages.error(request, f'Não é possível editar: a OP já está no rastreio de produção (setor atual: {rastreio.setor_atual_nome}).')
-        return redirect('lista_ordem_producao')
+    somente_vidros = rastreio is not None
 
     obras = Obra.objects.all().order_by('codigo')
 
-    if request.method == 'POST':
+    if somente_vidros and request.method == 'POST':
+        # _salvar_vidros já recria a grade (e preserva o estado das etiquetas)
+        _, erros_vidro = _salvar_vidros(op, request.POST)
+        for e in erros_vidro:
+            messages.warning(request, e)
+        if not erros_vidro:
+            messages.success(request, 'Vidros da OP atualizados. Os demais dados foram mantidos.')
+        return redirect('lista_ordem_producao')
+
+    if not somente_vidros and request.method == 'POST':
         # Validação básica (sem codigo_documento que é PK)
         erros, dados = _validar_campos_obrigatorios(request.POST)
         if erros:
@@ -291,8 +322,8 @@ def editar_op_manual(request, obra_op_id):
                 if campo not in ('obra_texto', 'codigo_esquadria'):  # Não altera PK
                     setattr(op, campo, valor)
             op.save()
-            # Atualiza a grade de vidros (descarta as linhas antigas e recria)
-            op.vidros.all().delete()
+            # Atualiza a grade de vidros (_salvar_vidros recria e preserva
+            # o estado de retirada das etiquetas já impressas)
             erros_vidro = _salvar_vidros(op, request.POST)
             if erros_vidro:
                 for e in erros_vidro:
@@ -302,4 +333,9 @@ def editar_op_manual(request, obra_op_id):
             messages.error(request, f'Erro ao atualizar: {e}')
         return redirect('lista_ordem_producao')
 
-    return render(request, 'core/industria/editar_op_manual.html', {'op': op, 'obras': obras})
+    return render(request, 'core/industria/editar_op_manual.html', {
+        'op': op,
+        'obras': obras,
+        'somente_vidros': somente_vidros,
+        'rastreio': rastreio,
+    })

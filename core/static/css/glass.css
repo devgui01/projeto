@@ -24,20 +24,24 @@
    1. SIDEBAR — painel de vidro
    -------------------------------------------------------------------------- */
 .sidebar-casanova {
-    background: color-mix(in srgb, var(--cv-surface) 82%, transparent) !important;
-    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    border: 1px solid color-mix(in srgb, var(--cv-text) 12%, transparent) !important;
-    box-shadow: 
-        0 8px 32px 0 rgba(0, 0, 0, 0.15),
-        inset 0 1px 1px 0 rgba(255, 255, 255, 0.25),
-        inset 0 -1px 2px 0 rgba(0, 0, 0, 0.05);
-    border-radius: 0 36px 36px 0 !important;
-    transition: all var(--glass-dur) var(--glass-spring);
+    /* Menu clean minimal (v4): painel solido, sem vidro e sem cantos
+       arredondados. O efeito de vidro continua nos cards/modais; na navegacao
+       lateral ele criava ruido visual e custava blur a cada scroll. */
+    background: var(--cv-surface) !important;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 0 !important;
+    border-right: 1px solid color-mix(in srgb, var(--cv-text) 10%, transparent) !important;
+    box-shadow: none;
+    border-radius: 0 !important;
+    transition: width .22s cubic-bezier(.4, 0, .2, 1);
 }
-.sidebar-header-box,
-.sidebar-bottom-container {
+.sidebar-header-box {
     background: transparent !important;
+    backdrop-filter: none;
+}
+.sidebar-bottom-container {
+    background: var(--cv-surface) !important;
     backdrop-filter: none;
 }
 .sidebar-bottom-container {
@@ -342,9 +346,9 @@
 }
 
 .menu-item {
-    transition: background-color 0.2s ease, transform 0.2s var(--glass-spring);
+    transition: background-color 0.12s ease, color 0.12s ease;
 }
-.menu-item:hover { transform: translateX(3px); }
+.menu-item:hover { transform: none; }
 
 .perfil-item,
 .perfil-tema,
@@ -421,3 +425,42 @@
         transform: none !important;
     }
 }
+
+/* --------------------------------------------------------------------------
+   MENU CLEAN MINIMAL (v4) — neutraliza o realce do cartao de perfil e a
+   sombra dupla que o casanova.css aplica depois do <style> do base.html.
+   -------------------------------------------------------------------------- */
+.sidebar-casanova { box-shadow: none; }
+.user-profile-box:hover .user-avatar-container { transform: none; box-shadow: none; }
+
+/* --------------------------------------------------------------------------
+   MENU LATERAL — sem liquid glass, sem contorno, sem "efeito mac"
+   O painel e a navegacao sao superficie plana: nada de blur, borda externa,
+   sombra, cantos arredondados ou anel no avatar. Vale tambem para o dropdown
+   do perfil, que herda o vidro do sistema.
+   -------------------------------------------------------------------------- */
+.sidebar-casanova,
+.sidebar-casanova .sidebar-header-box,
+.sidebar-casanova .sidebar-nav-scroll,
+.sidebar-casanova .sidebar-bottom-container,
+.sidebar-casanova .user-profile-box,
+.sidebar-casanova .perfil-menu {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+.sidebar-casanova {
+    background: var(--cv-surface) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+}
+.sidebar-casanova .sidebar-header-box,
+.sidebar-casanova .sidebar-bottom-container { border: 0 !important; }
+.sidebar-casanova .perfil-menu {
+    background: var(--cv-surface) !important;
+    border: 1px solid color-mix(in srgb, var(--cv-text) 10%, transparent) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 10px 30px -20px rgba(16, 24, 40, .45) !important;
+}
+.sidebar-casanova .user-avatar-container,
+.sidebar-casanova .user-avatar-container::after { box-shadow: none !important; outline: none !important; }

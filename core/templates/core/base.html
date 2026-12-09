@@ -473,9 +473,11 @@
         .rotinas-collapse-body,
         .graficos-collapse-body,
         .relatorios-collapse-body {
-            max-height: 340px;
-            overflow-y: auto;
-            padding-right: 4px;
+            /* o menu usa toda a altura disponivel: a lista longa rola no
+               container da sidebar, nao dentro de uma caixa de 340px */
+            max-height: none;
+            overflow-y: visible;
+            padding-right: 0;
         }
         .rotinas-collapse-body::-webkit-scrollbar,
         .graficos-collapse-body::-webkit-scrollbar,
@@ -531,9 +533,10 @@
             display: none !important;
         }
 
-        /* Corrige menu do usuário cortado quando grupo de rotinas está expandido */
+        /* Menu do usuario no rodape: precisa escapar do container para o
+           dropdown abrir por cima do menu. O `position: relative` que existia
+           aqui prendia o rodape no fluxo e o perfil nao ficava colado embaixo. */
                                         .sidebar-casanova .sidebar-bottom-container {
-                                            position: relative !important;
                                             overflow: visible !important;
                                         }
                                         .sidebar-casanova .sidebar-bottom-container .dropdown-menu {
@@ -894,140 +897,326 @@
             padding-right: 0;
         }
 
+
         /* ==================================================================
-           MENU DE ROTINAS — grupos com respiro e hierarquia
-           ==================================================================
-           O usuario precisa se localizar: o titulo do grupo separa, o item
-           aparece recuado como filho, e um fio vertical liga os dois quando
-           o grupo esta aberto.
+           SIDEBAR + MENU DE ROTINAS — clean minimal (v4)
+           Referencia de padrao: navegacao lateral de Linear / Notion / Stripe
+           (catalogo do Mobbin). Regra: superficie solida, hierarquia por
+           peso e espaco, sem gradiente, sem vidro, sem reflexo.
+           Escopo: painel, menu de rotinas e cartao de perfil do rodape.
            ================================================================== */
 
+        /* ---------- painel ---------- */
+        .sidebar-casanova {
+            width: 264px;
+            height: 100vh;
+            max-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 10;
+            background: var(--cv-surface, #ffffff);
+            border: 0;
+            border-radius: 0;
+            box-shadow: none;
+            -webkit-backdrop-filter: none;
+            backdrop-filter: none;
+            transition: width .22s cubic-bezier(.4, 0, .2, 1);
+        }
+        .sidebar-casanova.sidebar-collapsed { width: 72px; }
+
+        /* ---------- cabecalho (marca + toggle) ---------- */
+        .sidebar-header-box {
+            flex: 0 0 auto;
+            gap: 8px;
+            padding: 14px 12px 12px;
+            border-bottom: 0 !important;
+        }
+        .sidebar-brand-container { gap: 9px; min-width: 0; }
+        .sidebar-logo-img { height: 26px; }
+        .sidebar-brand-text { line-height: 1.15; letter-spacing: -.01em; }
+        #toggleSidebarBtn {
+            width: 28px;
+            height: 28px;
+            border: 0;
+            border-radius: 7px;
+            background: transparent;
+            color: #8a94a6;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color .12s ease, color .12s ease;
+        }
+        #toggleSidebarBtn:hover { background: rgba(15, 23, 42, .05); color: #0f172a; }
+        [data-bs-theme="dark"] #toggleSidebarBtn { color: #7d8797; }
+        [data-bs-theme="dark"] #toggleSidebarBtn:hover { background: rgba(255, 255, 255, .06); color: #e6edf3; }
+
+        /* ---------- busca ---------- */
+        .sidebar-search { margin: 10px 12px 2px; }
+        .sidebar-search-input {
+            height: 32px;
+            padding-left: 32px;
+            border: 0;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, .05);
+            font-size: .83rem;
+        }
+        .sidebar-search-input::placeholder { color: #9aa4b5; }
+        .sidebar-search-input:focus {
+            background: var(--cv-surface, #fff);
+            border-color: rgba(37, 99, 235, .35);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+        }
+        .sidebar-search-icon { left: 11px; font-size: .78rem; color: #9aa4b5; }
+        [data-bs-theme="dark"] .sidebar-search-input { background: rgba(255, 255, 255, .05); }
+        [data-bs-theme="dark"] .sidebar-search-input:focus { background: rgba(255, 255, 255, .08); }
+
+        /* ---------- area rolavel ---------- */
+        .sidebar-nav-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            /* o rodape do perfil fica ancorado no painel (position: absolute),
+               entao reservamos a altura dele aqui para nada ficar por baixo */
+            padding: 8px 10px 88px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(148, 163, 184, .45) transparent;
+        }
+        #listaNavegacao { gap: 1px; }
+        .sidebar-nav-scroll::-webkit-scrollbar { width: 5px; }
+        .sidebar-nav-scroll::-webkit-scrollbar-track { background: transparent; }
+        .sidebar-nav-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .38); border-radius: 99px; }
+        .sidebar-nav-scroll::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, .6); }
+
+        /* ---------- link raiz (Inicio) ---------- */
+        .sidebar-link {
+            gap: 9px;
+            padding: 7px 9px;
+            border-radius: 7px;
+            font-size: .845rem;
+            font-weight: 500;
+            color: #4a5668;
+        }
+        .sidebar-link i { width: 15px; font-size: .8rem; color: #98a2b3; }
+        .sidebar-link:hover { background: rgba(15, 23, 42, .045); color: #0f172a; }
+        .sidebar-link:hover i { color: #475467; }
+        .sidebar-link.active { background: rgba(37, 99, 235, .10); color: #1d4ed8; font-weight: 600; box-shadow: none; }
+        .sidebar-link.active i { color: #2563eb; }
+
+        /* ---------- titulo de secao (Rotinas) ---------- */
+        .sidebar-section-toggle {
+            margin: 12px 0 2px;
+            padding: 6px 9px;
+            border-radius: 7px;
+            font-size: .66rem;
+            font-weight: 700;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+            color: #8d97a8;
+        }
+        .sidebar-section-toggle:hover { background: rgba(15, 23, 42, .045); color: #3f4a5a; }
+        .sidebar-section-chevron { font-size: .55rem; color: #a3adbd; }
+
+        /* ---------- menu de rotinas ---------- */
         .rotinas-menu {
             display: flex;
             flex-direction: column;
-            gap: 2px;
-            padding-bottom: 12px;
+            gap: 1px;
+            margin: 0;
+            padding: 0;
+            background: none;
+            border: 0;
+            border-radius: 0;
+            box-shadow: none;
         }
+        .rotinas-menu::before, .rotinas-menu::after { content: none !important; display: none !important; }
 
-        /* cada grupo respira em cima: e o que separa um modulo do outro */
-        .menu-grupo {
-            margin-top: 14px;
-        }
-        .menu-grupo:first-child {
-            margin-top: 4px;
-        }
+        .menu-grupo { margin-top: 10px; }
+        .menu-grupo:first-child { margin-top: 0; }
 
         .menu-grupo-titulo {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            font-size: 0.66rem;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            color: #94a3b8;
-            padding: 7px 10px 7px 8px;
+            gap: 6px;
+            width: 100%;
+            padding: 6px 9px;
+            border: 0;
             border-radius: 7px;
+            background: transparent;
+            box-shadow: none;
+            font-size: .66rem;
+            font-weight: 700;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+            color: #8d97a8;
             text-decoration: none;
-            cursor: pointer;
-            user-select: none;
-            transition: background-color 0.18s ease, color 0.18s ease;
         }
-        .menu-grupo-titulo:hover {
-            background-color: rgba(140, 146, 154, 0.12);
-            color: var(--casanova-blue, #2563eb);
-        }
-        .menu-grupo-seta {
-            font-size: 0.55rem;
-            opacity: 0.75;
-            transition: transform 0.25s ease;
-        }
-        .menu-grupo-titulo[aria-expanded="true"] .menu-grupo-seta {
-            transform: rotate(180deg);
-        }
+        .menu-grupo-titulo::before, .menu-grupo-titulo::after { content: none !important; display: none !important; }
+        .menu-grupo-titulo:hover { background: rgba(15, 23, 42, .045); color: #3f4a5a; transform: none; }
 
-        /* itens: recuados e com o fio vertical ligando ao titulo */
+        .menu-grupo-seta {
+            margin-left: auto;
+            width: auto;
+            height: auto;
+            padding: 0;
+            border-radius: 0;
+            background: none;
+            color: #a3adbd;
+            font-size: .55rem;
+            transition: transform .18s ease;
+        }
+        .menu-grupo-titulo:hover .menu-grupo-seta { background: none; color: #3f4a5a; }
+        .menu-grupo-titulo[aria-expanded="true"] .menu-grupo-seta { transform: rotate(180deg); }
+
         .menu-grupo-itens {
             display: flex;
             flex-direction: column;
             gap: 1px;
-            margin-left: 14px;
-            padding-left: 8px;
-            border-left: 1px solid rgba(148, 163, 184, 0.28);
-            margin-top: 3px;
-            margin-bottom: 2px;
+            margin: 2px 0 0;
+            padding: 0 0 0 2px;
+            border-left: 0;
         }
 
         .menu-item {
             display: flex;
             align-items: center;
-            font-size: 0.8rem;
+            gap: 9px;
+            padding: 7px 9px;
+            border: 0;
+            border-radius: 7px;
+            background: transparent;
+            box-shadow: none;
+            font-size: .845rem;
             font-weight: 500;
-            color: #475569;
-            padding: 8px 10px;
-            border-radius: 6px;
-            text-decoration: none;
             line-height: 1.25;
-            transition: background-color 0.15s ease, color 0.15s ease,
-                        padding-left 0.15s ease;
+            color: #4a5668;
+            text-decoration: none;
+            transition: background-color .12s ease, color .12s ease;
         }
-        .menu-item:hover {
-            background-color: rgba(37, 99, 235, 0.09);
-            color: var(--casanova-blue, #2563eb);
-            padding-left: 13px;
-        }
-        /* tela atual: barra a esquerda marca onde o usuario esta */
-        .menu-item.active {
-            background-color: rgba(37, 99, 235, 0.13);
-            color: var(--casanova-blue, #2563eb);
-            font-weight: 700;
-            box-shadow: inset 3px 0 0 var(--casanova-blue, #2563eb);
-        }
-
-        /* tema escuro */
-        [data-bs-theme="dark"] .menu-grupo-titulo {
-            color: #6e7681;
-        }
-        [data-bs-theme="dark"] .menu-grupo-titulo:hover {
-            color: var(--cv-accent, #58a6ff);
-            background-color: rgba(110, 118, 129, 0.12);
-        }
-        [data-bs-theme="dark"] .menu-item {
-            color: #9aa4b2;
-        }
-        [data-bs-theme="dark"] .menu-item:hover {
-            background-color: rgba(88, 166, 255, 0.1);
-            color: var(--cv-accent, #58a6ff);
-        }
-        [data-bs-theme="dark"] .menu-item.active {
-            background-color: rgba(88, 166, 255, 0.16);
-            color: var(--cv-accent, #58a6ff);
-            box-shadow: inset 3px 0 0 var(--cv-accent, #58a6ff);
-        }
-        [data-bs-theme="dark"] .menu-grupo-itens {
-            border-left-color: rgba(110, 118, 129, 0.3);
-        }
-
-        /* barra recolhida: so o titulo do grupo, sem os itens */
-        .sidebar-casanova.sidebar-collapsed .menu-grupo-titulo {
-            justify-content: center;
-            padding: 8px 4px;
-            font-size: 0.6rem;
-        }
-        .sidebar-casanova.sidebar-collapsed .menu-grupo-seta {
-            display: none;
-        }
-        .sidebar-casanova.sidebar-collapsed .menu-grupo-itens {
-            margin-left: 0;
-            padding-left: 0;
-            border-left: none;
-        }
-        .sidebar-casanova.sidebar-collapsed .menu-item {
-            justify-content: center;
-            padding: 9px 4px;
-            font-size: 0.62rem;
-            font-weight: 700;
+        .menu-item::before, .menu-item::after { content: none !important; display: none !important; }
+        .menu-item > i {
+            flex: 0 0 15px;
+            width: 15px;
             text-align: center;
+            font-size: .78rem;
+            color: #98a2b3;
+            transition: color .12s ease;
+        }
+        .menu-item:hover { background: rgba(15, 23, 42, .045); color: #0f172a; transform: none; box-shadow: none; padding-left: 9px; }
+        .menu-item:hover > i { color: #475467; }
+        .menu-item:active { transform: none; }
+        .menu-item.active {
+            background: rgba(37, 99, 235, .10);
+            color: #1d4ed8;
+            font-weight: 600;
+            box-shadow: none;
+        }
+        .menu-item.active > i { color: #2563eb; }
+        .menu-item.active:hover { background: rgba(37, 99, 235, .14); color: #1d4ed8; }
+
+        /* ---------- rodape: cartao de perfil ---------- */
+        .sidebar-bottom-container {
+            flex: 0 0 auto;
+            margin-top: 0;
+            padding: 8px 10px 12px;
+            background: var(--cv-surface, #fff);
+            border-top: 0;
+        }
+        .user-profile-box {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 7px 8px;
+            border: 0;
+            border-radius: 8px;
+            background: transparent;
+            box-shadow: none;
+        }
+        .user-profile-box:hover { background: rgba(15, 23, 42, .045); border-color: transparent; transform: none; box-shadow: none; }
+        .user-avatar-container {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 0;                     /* sem contorno/anel */
+            font-size: .72rem;
+            box-shadow: none;
+            outline: none;
+        }
+        .user-profile-name { font-size: .82rem; font-weight: 600; color: #1c2431; }
+        .user-profile-sub { font-size: .71rem; color: #8d97a8; }
+        .user-profile-dot { width: 8px; height: 8px; border-width: 2px; }
+        .perfil-chevron {
+            width: 22px;
+            height: 22px;
+            border: 0;
+            background: transparent;
+            color: #98a2b3;
+        }
+        .user-profile-box:hover .perfil-chevron { background: transparent; color: #475467; }
+        .user-profile-box[aria-expanded="true"] .perfil-chevron { transform: rotate(180deg); }
+
+        /* ---------- barra recolhida ---------- */
+        .sidebar-casanova.sidebar-collapsed .sidebar-nav-scroll { padding: 8px 8px 88px; }
+        .sidebar-casanova.sidebar-collapsed .sidebar-section-toggle { justify-content: center; padding-left: 0; padding-right: 0; }
+        .sidebar-casanova.sidebar-collapsed .sidebar-section-toggle span,
+        .sidebar-casanova.sidebar-collapsed .sidebar-section-chevron { display: none !important; }
+        /* rail: os grupos abrem em icones para a barra recolhida continuar util */
+        .sidebar-casanova.sidebar-collapsed #menuRotinas { display: block !important; }
+        .sidebar-casanova.sidebar-collapsed .rotinas-menu .collapse { display: block !important; }
+        .sidebar-casanova.sidebar-collapsed .menu-grupo { margin-top: 6px; }
+        .sidebar-casanova.sidebar-collapsed .menu-grupo-titulo { display: none !important; }
+        .sidebar-casanova.sidebar-collapsed .sidebar-link { justify-content: center; padding: 8px 0; }
+        .sidebar-casanova.sidebar-collapsed .menu-item { justify-content: center; padding: 8px 0; }
+        .sidebar-casanova.sidebar-collapsed .menu-grupo-itens { padding-left: 0; gap: 2px; }
+
+        /* ---------- tema escuro ---------- */
+        [data-bs-theme="dark"] .sidebar-casanova {
+            background: #11161f;
+            border-right-color: #222b38;
+        }
+        [data-bs-theme="dark"] .sidebar-header-box,
+        [data-bs-theme="dark"] .sidebar-bottom-container { border-color: #232c39 !important; }
+        [data-bs-theme="dark"] .sidebar-bottom-container { background: #11161f; }
+        [data-bs-theme="dark"] .sidebar-link { color: #aab5c4; }
+        [data-bs-theme="dark"] .sidebar-link i { color: #6f7c90; }
+        [data-bs-theme="dark"] .sidebar-link:hover { background: rgba(255, 255, 255, .05); color: #eef3f9; }
+        [data-bs-theme="dark"] .sidebar-link.active { background: rgba(88, 166, 255, .14); color: #9ecbff; box-shadow: none; }
+        [data-bs-theme="dark"] .sidebar-link.active i { color: #9ecbff; }
+        [data-bs-theme="dark"] .sidebar-section-toggle,
+        [data-bs-theme="dark"] .menu-grupo-titulo { color: #77839a; }
+        [data-bs-theme="dark"] .sidebar-section-toggle:hover,
+        [data-bs-theme="dark"] .menu-grupo-titulo:hover { background: rgba(255, 255, 255, .045); color: #c3ccda; }
+        [data-bs-theme="dark"] .menu-item { color: #aab5c4; }
+        [data-bs-theme="dark"] .menu-item > i { color: #6f7c90; }
+        [data-bs-theme="dark"] .menu-item:hover { background: rgba(255, 255, 255, .05); color: #eef3f9; }
+        [data-bs-theme="dark"] .menu-item:hover > i { color: #aab5c4; }
+        [data-bs-theme="dark"] .menu-item.active { background: rgba(88, 166, 255, .14); color: #9ecbff; box-shadow: none; }
+        [data-bs-theme="dark"] .menu-item.active > i { color: #9ecbff; }
+        [data-bs-theme="dark"] .user-profile-name { color: #e6edf3; }
+        [data-bs-theme="dark"] .user-profile-sub { color: #7d8797; }
+        [data-bs-theme="dark"] .user-profile-box:hover { background: rgba(255, 255, 255, .05); }
+        [data-bs-theme="dark"] .perfil-chevron { background: transparent; color: #7d8797; }
+
+        /* ---------- acessibilidade ---------- */
+        .menu-item:focus-visible, .menu-grupo-titulo:focus-visible,
+        .sidebar-link:focus-visible, .sidebar-section-toggle:focus-visible {
+            outline: none;
+            background: rgba(15, 23, 42, .06);
+            color: #0f172a;
+        }
+        [data-bs-theme="dark"] .menu-item:focus-visible,
+        [data-bs-theme="dark"] .menu-grupo-titulo:focus-visible,
+        [data-bs-theme="dark"] .sidebar-link:focus-visible,
+        [data-bs-theme="dark"] .sidebar-section-toggle:focus-visible {
+            background: rgba(255, 255, 255, .07);
+            color: #eef3f9;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .menu-item, .menu-grupo-titulo, .menu-grupo-seta, .sidebar-link,
+            .sidebar-section-toggle, .user-profile-box, .perfil-chevron,
+            .sidebar-casanova { transition: none !important; transform: none !important; }
         }
 
     </style>
@@ -1101,119 +1290,73 @@
                     </a>
                     
                     <div class="mt-3">
-                        <a class="sidebar-section-toggle" data-bs-toggle="collapse" href="#menuRotinas" role="button" aria-expanded="{% if 'obra' in request.resolver_match.url_name or 'usuario' in request.resolver_match.url_name or 'veiculos' in request.resolver_match.url_name or 'permissao' in request.resolver_match.url_name or request.resolver_match.url_name == 'custos_setores' or 'detalhe_custo_producao' in request.resolver_match.url_name or 'detalhe_estoque' in request.resolver_match.url_name or 'detalhe_estrutura' in request.resolver_match.url_name or 'detalhe_nota' in request.resolver_match.url_name or 'detalhe_pedido' in request.resolver_match.url_name or 'detalhe_proposta' in request.resolver_match.url_name or 'detalhe_requisicao' in request.resolver_match.url_name or 'detalhe_romaneio' in request.resolver_match.url_name or 'detalhe_venda' in request.resolver_match.url_name or 'editar_funcionario' in request.resolver_match.url_name or 'funcionarios_por_setor' in request.resolver_match.url_name or 'lista_compras' in request.resolver_match.url_name or 'lista_contas_pagar' in request.resolver_match.url_name or 'lista_contas_receber' in request.resolver_match.url_name or 'lista_custos' in request.resolver_match.url_name or 'lista_estoque' in request.resolver_match.url_name or 'lista_estruturas' in request.resolver_match.url_name or 'lista_fornecedores' in request.resolver_match.url_name or 'lista_funcionarios' in request.resolver_match.url_name or 'lista_movimentos_hist' in request.resolver_match.url_name or 'lista_notas' in request.resolver_match.url_name or 'lista_ordem_producao' in request.resolver_match.url_name or 'lista_pedidos' in request.resolver_match.url_name or 'lista_produtos' in request.resolver_match.url_name or 'lista_propostas' in request.resolver_match.url_name or 'lista_romaneios' in request.resolver_match.url_name or 'lista_vendas' in request.resolver_match.url_name or 'movimentar' in request.resolver_match.url_name or 'movimentos' in request.resolver_match.url_name or 'nova_requisicao' in request.resolver_match.url_name or 'novo_fornecedor' in request.resolver_match.url_name or 'novo_produto' in request.resolver_match.url_name or 'novo_romaneio' in request.resolver_match.url_name or request.resolver_match.url_name == 'painel_financeiro' or request.resolver_match.url_name == 'producao' or 'rastreio_producao' in request.resolver_match.url_name or 'mesas_producao' in request.resolver_match.url_name or 'etiqueta_vidro' in request.resolver_match.url_name or 'saldo_produto' in request.resolver_match.url_name %}true{% else %}false{% endif %}" aria-controls="menuRotinas" title="Rotinas">
+                        <a class="sidebar-section-toggle" data-bs-toggle="collapse" href="#menuRotinas" role="button" aria-expanded="{% if 'obra' in request.resolver_match.url_name or 'usuario' in request.resolver_match.url_name or 'veiculos' in request.resolver_match.url_name or 'permissao' in request.resolver_match.url_name or request.resolver_match.url_name == 'custos_setores' or 'detalhe_custo_producao' in request.resolver_match.url_name or 'detalhe_estoque' in request.resolver_match.url_name or 'detalhe_estrutura' in request.resolver_match.url_name or 'detalhe_nota' in request.resolver_match.url_name or 'detalhe_pedido' in request.resolver_match.url_name or 'detalhe_proposta' in request.resolver_match.url_name or 'detalhe_requisicao' in request.resolver_match.url_name or 'detalhe_romaneio' in request.resolver_match.url_name or 'detalhe_venda' in request.resolver_match.url_name or 'editar_funcionario' in request.resolver_match.url_name or 'funcionarios_por_setor' in request.resolver_match.url_name or 'lista_compras' in request.resolver_match.url_name or 'lista_contas_pagar' in request.resolver_match.url_name or 'lista_contas_receber' in request.resolver_match.url_name or 'lista_custos' in request.resolver_match.url_name or 'lista_estoque' in request.resolver_match.url_name or 'lista_estruturas' in request.resolver_match.url_name or 'lista_fornecedores' in request.resolver_match.url_name or 'lista_funcionarios' in request.resolver_match.url_name or 'lista_movimentos_hist' in request.resolver_match.url_name or 'lista_notas' in request.resolver_match.url_name or 'lista_ordem_producao' in request.resolver_match.url_name or 'lista_pedidos' in request.resolver_match.url_name or 'lista_produtos' in request.resolver_match.url_name or 'lista_propostas' in request.resolver_match.url_name or 'lista_romaneios' in request.resolver_match.url_name or 'lista_vendas' in request.resolver_match.url_name or 'movimentar' in request.resolver_match.url_name or 'movimentos' in request.resolver_match.url_name or 'nova_requisicao' in request.resolver_match.url_name or 'novo_fornecedor' in request.resolver_match.url_name or 'novo_produto' in request.resolver_match.url_name or 'novo_romaneio' in request.resolver_match.url_name or request.resolver_match.url_name == 'painel_financeiro' or request.resolver_match.url_name == 'producao' or 'rastreio_producao' in request.resolver_match.url_name or 'mesas_producao' in request.resolver_match.url_name or 'etiqueta_vidro' in request.resolver_match.url_name or request.resolver_match.url_name == 'etiqueta_esquadria' or 'saldo_produto' in request.resolver_match.url_name or request.resolver_match.url_name == 'cronograma_producao' %}true{% else %}false{% endif %}" aria-controls="menuRotinas" title="Rotinas">
                             <span class="hide-on-collapse">Rotinas</span>
                             <i class="fa-solid fa-chevron-down sidebar-section-chevron hide-on-collapse"></i>
                         </a>
                 
-                        <div class="collapse {% if 'obra' in request.resolver_match.url_name or 'usuario' in request.resolver_match.url_name or 'veiculos' in request.resolver_match.url_name or 'permissao' in request.resolver_match.url_name or request.resolver_match.url_name == 'lista_ordem_producao' or request.resolver_match.url_name == 'detalhe_obra_op' or request.resolver_match.url_name == 'importar_op_excel' or request.resolver_match.url_name == 'barcode_ordem_producao' or request.resolver_match.url_name == 'imprimir_barcode_ordem_producao' or request.resolver_match.url_name == 'rastreio_producao' or request.resolver_match.url_name == 'escanear' or request.resolver_match.url_name == 'rastreio_op' or request.resolver_match.url_name == 'registrar_movimentacao' or request.resolver_match.url_name == 'producao' or request.resolver_match.url_name == 'lista_estoque' or request.resolver_match.url_name == 'saldo_produto' or request.resolver_match.url_name == 'movimentar' or request.resolver_match.url_name == 'movimentos' or request.resolver_match.url_name == 'lista_produtos' or request.resolver_match.url_name == 'novo_produto' or request.resolver_match.url_name == 'lista_compras' or request.resolver_match.url_name == 'lista_requisicoes' or request.resolver_match.url_name == 'nova_requisicao' or request.resolver_match.url_name == 'detalhe_requisicao' or 'requisic' in request.resolver_match.url_name or request.resolver_match.url_name == 'lista_pedidos' or request.resolver_match.url_name == 'detalhe_pedido' or request.resolver_match.url_name == 'lista_fornecedores' or request.resolver_match.url_name == 'novo_fornecedor' or request.resolver_match.url_name == 'lista_romaneios' or request.resolver_match.url_name == 'detalhe_romaneio' or request.resolver_match.url_name == 'novo_romaneio' or request.resolver_match.url_name == 'imprimir_romaneio' or request.resolver_match.url_name == 'lista_custos' or request.resolver_match.url_name == 'detalhe_custo_producao' or request.resolver_match.url_name == 'calcular_op' or request.resolver_match.url_name == 'custos_setores' or request.resolver_match.url_name == 'lista_notas' or request.resolver_match.url_name == 'detalhe_nota' or request.resolver_match.url_name == 'lista_contas_pagar' or request.resolver_match.url_name == 'lista_contas_receber' or request.resolver_match.url_name == 'painel_financeiro' or request.resolver_match.url_name == 'lista_funcionarios' or request.resolver_match.url_name == 'editar_funcionario' or request.resolver_match.url_name == 'funcionarios_por_setor' or request.resolver_match.url_name == 'lista_vendas' or request.resolver_match.url_name == 'detalhe_venda' or request.resolver_match.url_name == 'lista_propostas' or request.resolver_match.url_name == 'detalhe_proposta' or request.resolver_match.url_name == 'lista_estruturas' or request.resolver_match.url_name == 'detalhe_estrutura' or request.resolver_match.url_name == 'lista_movimentos_hist' or 'mesas_producao' in request.resolver_match.url_name or 'etiqueta_vidro' in request.resolver_match.url_name %}show{% endif %}" id="menuRotinas">
+                        <div class="collapse {% if 'obra' in request.resolver_match.url_name or 'usuario' in request.resolver_match.url_name or 'veiculos' in request.resolver_match.url_name or 'permissao' in request.resolver_match.url_name or request.resolver_match.url_name == 'lista_ordem_producao' or request.resolver_match.url_name == 'detalhe_obra_op' or request.resolver_match.url_name == 'importar_op_excel' or request.resolver_match.url_name == 'barcode_ordem_producao' or request.resolver_match.url_name == 'imprimir_barcode_ordem_producao' or request.resolver_match.url_name == 'rastreio_producao' or request.resolver_match.url_name == 'escanear' or request.resolver_match.url_name == 'rastreio_op' or request.resolver_match.url_name == 'registrar_movimentacao' or request.resolver_match.url_name == 'producao' or request.resolver_match.url_name == 'lista_estoque' or request.resolver_match.url_name == 'saldo_produto' or request.resolver_match.url_name == 'movimentar' or request.resolver_match.url_name == 'movimentos' or request.resolver_match.url_name == 'lista_produtos' or request.resolver_match.url_name == 'novo_produto' or request.resolver_match.url_name == 'lista_compras' or request.resolver_match.url_name == 'lista_requisicoes' or request.resolver_match.url_name == 'nova_requisicao' or request.resolver_match.url_name == 'detalhe_requisicao' or 'requisic' in request.resolver_match.url_name or request.resolver_match.url_name == 'lista_pedidos' or request.resolver_match.url_name == 'detalhe_pedido' or request.resolver_match.url_name == 'lista_fornecedores' or request.resolver_match.url_name == 'novo_fornecedor' or request.resolver_match.url_name == 'lista_romaneios' or request.resolver_match.url_name == 'detalhe_romaneio' or request.resolver_match.url_name == 'novo_romaneio' or request.resolver_match.url_name == 'imprimir_romaneio' or request.resolver_match.url_name == 'lista_custos' or request.resolver_match.url_name == 'detalhe_custo_producao' or request.resolver_match.url_name == 'calcular_op' or request.resolver_match.url_name == 'custos_setores' or request.resolver_match.url_name == 'lista_notas' or request.resolver_match.url_name == 'detalhe_nota' or request.resolver_match.url_name == 'lista_contas_pagar' or request.resolver_match.url_name == 'lista_contas_receber' or request.resolver_match.url_name == 'painel_financeiro' or request.resolver_match.url_name == 'lista_funcionarios' or request.resolver_match.url_name == 'editar_funcionario' or request.resolver_match.url_name == 'funcionarios_por_setor' or request.resolver_match.url_name == 'lista_vendas' or request.resolver_match.url_name == 'detalhe_venda' or request.resolver_match.url_name == 'lista_propostas' or request.resolver_match.url_name == 'detalhe_proposta' or request.resolver_match.url_name == 'lista_estruturas' or request.resolver_match.url_name == 'detalhe_estrutura' or request.resolver_match.url_name == 'lista_movimentos_hist' or 'mesas_producao' in request.resolver_match.url_name or 'etiqueta_vidro' in request.resolver_match.url_name or request.resolver_match.url_name == 'etiqueta_esquadria' or request.resolver_match.url_name == 'cronograma_producao' %}show{% endif %}" id="menuRotinas">
                             <div class="rotinas-collapse-body d-flex flex-column gap-1 pt-1" id="listaRotinas">
                                 <div class="rotinas-menu">
 
                                     {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_ordem_producao or request.user.perfil.tem_rotina.008 or request.user.perfil.tem_rotina.rastreio_producao or request.user.perfil.tem_rotina.009 or request.user.perfil.tem_rotina.producao or request.user.perfil.tem_rotina.010 or request.user.perfil.tem_rotina.lista_estruturas or request.user.perfil.tem_rotina.020 or request.user.perfil.tem_rotina.mesas_producao or request.user.perfil.tem_rotina.028 %}
                                     <div class="menu-grupo">
                                         <a class="menu-grupo-titulo" data-bs-toggle="collapse" href="#modProducao" role="button"
-                                           aria-expanded="{% if request.resolver_match.url_name == 'lista_ordem_producao' or request.resolver_match.url_name == 'detalhe_obra_op' or request.resolver_match.url_name == 'importar_op_excel' or request.resolver_match.url_name == 'barcode_ordem_producao' or request.resolver_match.url_name == 'imprimir_barcode_ordem_producao' or request.resolver_match.url_name == 'rastreio_producao' or request.resolver_match.url_name == 'escanear' or request.resolver_match.url_name == 'rastreio_op' or request.resolver_match.url_name == 'registrar_movimentacao' or request.resolver_match.url_name == 'producao' or request.resolver_match.url_name == 'lista_estruturas' or request.resolver_match.url_name == 'detalhe_estrutura' or request.resolver_match.url_name == 'mesas_producao' or 'etiqueta_vidro' in request.resolver_match.url_name %}true{% else %}false{% endif %}" aria-controls="modProducao">
+                                           aria-expanded="{% if request.resolver_match.url_name == 'lista_ordem_producao' or request.resolver_match.url_name == 'detalhe_obra_op' or request.resolver_match.url_name == 'importar_op_excel' or request.resolver_match.url_name == 'barcode_ordem_producao' or request.resolver_match.url_name == 'imprimir_barcode_ordem_producao' or request.resolver_match.url_name == 'rastreio_producao' or request.resolver_match.url_name == 'escanear' or request.resolver_match.url_name == 'rastreio_op' or request.resolver_match.url_name == 'registrar_movimentacao' or request.resolver_match.url_name == 'producao' or request.resolver_match.url_name == 'lista_estruturas' or request.resolver_match.url_name == 'detalhe_estrutura' or request.resolver_match.url_name == 'mesas_producao' or request.resolver_match.url_name == 'etiqueta_esquadria' or 'romaneio' in request.resolver_match.url_name or 'veiculo' in request.resolver_match.url_name or 'etiqueta_vidro' in request.resolver_match.url_name or request.resolver_match.url_name == 'etiqueta_esquadria' %}true{% else %}false{% endif %}" aria-controls="modProducao">
                                             <span>PRODUÇÃO</span>
                                             <i class="fa-solid fa-chevron-down menu-grupo-seta"></i>
                                         </a>
-                                        <div class="collapse{% if request.resolver_match.url_name == 'lista_ordem_producao' or request.resolver_match.url_name == 'detalhe_obra_op' or request.resolver_match.url_name == 'importar_op_excel' or request.resolver_match.url_name == 'barcode_ordem_producao' or request.resolver_match.url_name == 'imprimir_barcode_ordem_producao' or request.resolver_match.url_name == 'rastreio_producao' or request.resolver_match.url_name == 'escanear' or request.resolver_match.url_name == 'rastreio_op' or request.resolver_match.url_name == 'registrar_movimentacao' or request.resolver_match.url_name == 'producao' or request.resolver_match.url_name == 'lista_estruturas' or request.resolver_match.url_name == 'detalhe_estrutura' or request.resolver_match.url_name == 'mesas_producao' or 'etiqueta_vidro' in request.resolver_match.url_name %} show menu-grupo-atual{% endif %}" id="modProducao">
+                                        <div class="collapse{% if request.resolver_match.url_name == 'lista_ordem_producao' or request.resolver_match.url_name == 'detalhe_obra_op' or request.resolver_match.url_name == 'importar_op_excel' or request.resolver_match.url_name == 'barcode_ordem_producao' or request.resolver_match.url_name == 'imprimir_barcode_ordem_producao' or request.resolver_match.url_name == 'rastreio_producao' or request.resolver_match.url_name == 'escanear' or request.resolver_match.url_name == 'rastreio_op' or request.resolver_match.url_name == 'registrar_movimentacao' or request.resolver_match.url_name == 'producao' or request.resolver_match.url_name == 'lista_estruturas' or request.resolver_match.url_name == 'detalhe_estrutura' or request.resolver_match.url_name == 'mesas_producao' or request.resolver_match.url_name == 'etiqueta_esquadria' or 'romaneio' in request.resolver_match.url_name or 'veiculo' in request.resolver_match.url_name or 'etiqueta_vidro' in request.resolver_match.url_name or request.resolver_match.url_name == 'etiqueta_esquadria' %} show menu-grupo-atual{% endif %}" id="modProducao">
                                             <div class="menu-grupo-itens">
                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_ordem_producao or request.user.perfil.tem_rotina.008 %}
                                                 <a href="{% url 'lista_ordem_producao' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_ordem_producao' or request.resolver_match.url_name == 'detalhe_obra_op' or request.resolver_match.url_name == 'importar_op_excel' or request.resolver_match.url_name == 'barcode_ordem_producao' or request.resolver_match.url_name == 'imprimir_barcode_ordem_producao' %}active{% endif %}" title="Ordem de Produção">
+<i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Ordem de Produção</span>
                                                 </a>
                                                 {% endif %}
                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.rastreio_producao or request.user.perfil.tem_rotina.009 %}
                                                 <a href="{% url 'rastreio_producao' %}" class="menu-item {% if request.resolver_match.url_name == 'rastreio_producao' or request.resolver_match.url_name == 'escanear' or request.resolver_match.url_name == 'rastreio_op' or request.resolver_match.url_name == 'registrar_movimentacao' %}active{% endif %}" title="Rastreio de Produção">
+<i class="fa-solid fa-route" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Rastreio de Produção</span>
                                                 </a>
                                                 {% endif %}
                                                                                                                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.producao or request.user.perfil.tem_rotina.010 %}
                                                                                                                                                 <a href="{% url 'producao' %}" class="menu-item {% if request.resolver_match.url_name == 'producao' %}active{% endif %}" title="Produção">
+<i class="fa-solid fa-industry" aria-hidden="true"></i>
                                                                                                                                                     <span class="hide-on-collapse">Produção</span>
                                                                                                                                                 </a>
                                                                                                                                                 {% endif %}
                                                                                                                                                                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.mesas_producao or request.user.perfil.tem_rotina.028 %}
                                                                                                                                                                                                 <a href="{% url 'mesas_producao' %}" class="menu-item {% if request.resolver_match.url_name == 'mesas_producao' %}active{% endif %}" title="Mesas de Produção (TV)">
+<i class="fa-solid fa-table-cells-large" aria-hidden="true"></i>
                                                                                                                                                                                                     <span class="hide-on-collapse">Mesas de Produção</span>
                                                                                                                                                                                                 </a>
                                                                                                                                                                                                 {% endif %}
                                                                                                                                                                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.etiqueta_vidro or request.user.perfil.tem_rotina.029 %}
                                                                                                                                                                                                 <a href="{% url 'etiqueta_vidro' %}" class="menu-item {% if 'etiqueta_vidro' in request.resolver_match.url_name %}active{% endif %}" title="Etiqueta Vidro">
+<i class="fa-solid fa-tag" aria-hidden="true"></i>
                                                                                                                                                                                                     <span class="hide-on-collapse">Etiqueta Vidro</span>
                                                                                                                                                                                                 </a>
                                                                                                                                                                                                 {% endif %}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    {% endif %}
 
-                                    {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_estoque or request.user.perfil.tem_rotina.012 or request.user.perfil.tem_rotina.lista_movimentos_hist or request.user.perfil.tem_rotina.022 %}
-                                    <div class="menu-grupo">
-                                        <a class="menu-grupo-titulo" data-bs-toggle="collapse" href="#modEstoque" role="button"
-                                           aria-expanded="{% if request.resolver_match.url_name == 'lista_estoque' or request.resolver_match.url_name == 'saldo_produto' or request.resolver_match.url_name == 'movimentar' or request.resolver_match.url_name == 'movimentos' or request.resolver_match.url_name == 'lista_produtos' or request.resolver_match.url_name == 'novo_produto' or request.resolver_match.url_name == 'lista_movimentos_hist' %}true{% else %}false{% endif %}" aria-controls="modEstoque">
-                                            <span>ESTOQUE</span>
-                                            <i class="fa-solid fa-chevron-down menu-grupo-seta"></i>
-                                        </a>
-                                        <div class="collapse{% if request.resolver_match.url_name == 'lista_estoque' or request.resolver_match.url_name == 'saldo_produto' or request.resolver_match.url_name == 'movimentar' or request.resolver_match.url_name == 'movimentos' or request.resolver_match.url_name == 'lista_produtos' or request.resolver_match.url_name == 'novo_produto' or request.resolver_match.url_name == 'lista_movimentos_hist' %} show menu-grupo-atual{% endif %}" id="modEstoque">
-                                            <div class="menu-grupo-itens">
-                                                {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_estoque or request.user.perfil.tem_rotina.012 %}
-                                                <a href="{% url 'lista_estoque' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_estoque' or request.resolver_match.url_name == 'saldo_produto' or request.resolver_match.url_name == 'movimentar' or request.resolver_match.url_name == 'movimentos' or request.resolver_match.url_name == 'lista_produtos' or request.resolver_match.url_name == 'novo_produto' %}active{% endif %}" title="Saldo e Movimentação">
-                                                    <span class="hide-on-collapse">Saldo e Movimentação</span>
+                                                {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.etiqueta_esquadria %}
+                                                <a href="{% url 'etiqueta_esquadria' %}" class="menu-item {% if request.resolver_match.url_name == 'etiqueta_esquadria' %}active{% endif %}" title="Etiqueta de Esquadria">
+<i class="fa-solid fa-tags" aria-hidden="true"></i>
+                                                    <span class="hide-on-collapse">Etiqueta de Esquadria</span>
                                                 </a>
                                                 {% endif %}
-                                                {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_movimentos_hist or request.user.perfil.tem_rotina.022 %}
-                                                <a href="{% url 'lista_movimentos_hist' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_movimentos_hist' %}active{% endif %}" title="Movimentos (histórico)">
-                                                    <span class="hide-on-collapse">Movimentos (histórico)</span>
-                                                </a>
-                                                {% endif %}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    {% endif %}
 
-                                    {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_compras or request.user.perfil.tem_rotina.013 or request.user.perfil.tem_rotina.lista_pedidos or request.user.perfil.tem_rotina.013 or request.user.perfil.tem_rotina.lista_fornecedores or request.user.perfil.tem_rotina.013 %}
-                                    <div class="menu-grupo">
-                                        <a class="menu-grupo-titulo" data-bs-toggle="collapse" href="#modCompras" role="button"
-                                           aria-expanded="{% if request.resolver_match.url_name == 'lista_compras' or request.resolver_match.url_name == 'lista_requisicoes' or request.resolver_match.url_name == 'nova_requisicao' or request.resolver_match.url_name == 'detalhe_requisicao' or request.resolver_match.url_name == 'lista_pedidos' or request.resolver_match.url_name == 'detalhe_pedido' or request.resolver_match.url_name == 'lista_fornecedores' or request.resolver_match.url_name == 'novo_fornecedor' %}true{% else %}false{% endif %}" aria-controls="modCompras">
-                                            <span>COMPRAS</span>
-                                            <i class="fa-solid fa-chevron-down menu-grupo-seta"></i>
-                                        </a>
-                                        <div class="collapse{% if request.resolver_match.url_name == 'lista_compras' or request.resolver_match.url_name == 'lista_requisicoes' or request.resolver_match.url_name == 'nova_requisicao' or request.resolver_match.url_name == 'detalhe_requisicao' or request.resolver_match.url_name == 'lista_pedidos' or request.resolver_match.url_name == 'detalhe_pedido' or request.resolver_match.url_name == 'lista_fornecedores' or request.resolver_match.url_name == 'novo_fornecedor' %} show menu-grupo-atual{% endif %}" id="modCompras">
-                                            <div class="menu-grupo-itens">
-                                                {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_compras or request.user.perfil.tem_rotina.013 %}
-                                                <a href="{% url 'lista_compras' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_compras' or request.resolver_match.url_name == 'lista_requisicoes' or request.resolver_match.url_name == 'nova_requisicao' or request.resolver_match.url_name == 'detalhe_requisicao' %}active{% endif %}" title="Requisições e Pedidos">
-                                                    <span class="hide-on-collapse">Requisições e Pedidos</span>
-                                                </a>
-                                                {% endif %}
-                                                {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_pedidos or request.user.perfil.tem_rotina.013 %}
-                                                <a href="{% url 'lista_pedidos' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_pedidos' or request.resolver_match.url_name == 'detalhe_pedido' %}active{% endif %}" title="Pedidos ao Fornecedor">
-                                                    <span class="hide-on-collapse">Pedidos ao Fornecedor</span>
-                                                </a>
-                                                {% endif %}
-                                                {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_fornecedores or request.user.perfil.tem_rotina.013 %}
-                                                <a href="{% url 'lista_fornecedores' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_fornecedores' or request.resolver_match.url_name == 'novo_fornecedor' %}active{% endif %}" title="Fornecedores">
-                                                    <span class="hide-on-collapse">Fornecedores</span>
-                                                </a>
-                                                {% endif %}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    {% endif %}
-
-                                    {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_romaneios or request.user.perfil.tem_rotina.011 %}
-                                    <div class="menu-grupo">
-                                        <a class="menu-grupo-titulo" data-bs-toggle="collapse" href="#modExpedicao" role="button"
-                                           aria-expanded="{% if request.resolver_match.url_name == 'lista_romaneios' or request.resolver_match.url_name == 'detalhe_romaneio' or request.resolver_match.url_name == 'novo_romaneio' or request.resolver_match.url_name == 'imprimir_romaneio' %}true{% else %}false{% endif %}" aria-controls="modExpedicao">
-                                            <span>EXPEDIÇÃO</span>
-                                            <i class="fa-solid fa-chevron-down menu-grupo-seta"></i>
-                                        </a>
-                                        <div class="collapse{% if request.resolver_match.url_name == 'lista_romaneios' or request.resolver_match.url_name == 'detalhe_romaneio' or request.resolver_match.url_name == 'novo_romaneio' or request.resolver_match.url_name == 'imprimir_romaneio' %} show menu-grupo-atual{% endif %}" id="modExpedicao">
-                                            <div class="menu-grupo-itens">
-                                                {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_romaneios or request.user.perfil.tem_rotina.011 %}
-                                                <a href="{% url 'lista_romaneios' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_romaneios' or request.resolver_match.url_name == 'detalhe_romaneio' or request.resolver_match.url_name == 'novo_romaneio' or request.resolver_match.url_name == 'imprimir_romaneio' %}active{% endif %}" title="Romaneio de Carga">
+                                                {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_romaneios %}
+                                                <a href="{% url 'lista_romaneios' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_romaneios' or request.resolver_match.url_name == 'detalhe_romaneio' or request.resolver_match.url_name == 'novo_romaneio' or request.resolver_match.url_name == 'imprimir_romaneio' %}active{% endif %}" title="Romaneio de Carga (Expedição)">
+<i class="fa-solid fa-truck-ramp-box" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Romaneio de Carga</span>
+                                                </a>
+                                                {% endif %}
+
+                                                {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_veiculos %}
+                                                <a href="{% url 'lista_veiculos' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_veiculos' or request.resolver_match.url_name == 'cadastrar_veiculo' or request.resolver_match.url_name == 'detalhe_veiculo' or request.resolver_match.url_name == 'editar_veiculo' %}active{% endif %}" title="Cadastro de Veículos">
+<i class="fa-solid fa-truck" aria-hidden="true"></i>
+                                                    <span class="hide-on-collapse">Veículos</span>
                                                 </a>
                                                 {% endif %}
                                             </div>
@@ -1232,11 +1375,13 @@
                                             <div class="menu-grupo-itens">
                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_custos or request.user.perfil.tem_rotina.014 %}
                                                 <a href="{% url 'lista_custos' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_custos' or request.resolver_match.url_name == 'detalhe_custo_producao' or request.resolver_match.url_name == 'calcular_op' %}active{% endif %}" title="Custo por OP">
+<i class="fa-solid fa-calculator" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Custo por OP</span>
                                                 </a>
                                                 {% endif %}
                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.custos_setores or request.user.perfil.tem_rotina.014 %}
                                                 <a href="{% url 'custos_setores' %}" class="menu-item {% if request.resolver_match.url_name == 'custos_setores' %}active{% endif %}" title="Custo por Setor">
+<i class="fa-solid fa-chart-simple" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Custo por Setor</span>
                                                 </a>
                                                 {% endif %}
@@ -1256,11 +1401,13 @@
                                             <div class="menu-grupo-itens">
                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_vendas or request.user.perfil.tem_rotina.015 %}
                                                 <a href="{% url 'lista_vendas' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_vendas' or request.resolver_match.url_name == 'detalhe_venda' %}active{% endif %}" title="Pedidos de Venda">
+<i class="fa-solid fa-file-signature" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Pedidos de Venda</span>
                                                 </a>
                                                 {% endif %}
                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_propostas or request.user.perfil.tem_rotina.016 %}
                                                 <a href="{% url 'lista_propostas' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_propostas' or request.resolver_match.url_name == 'detalhe_proposta' %}active{% endif %}" title="Propostas">
+<i class="fa-solid fa-file-lines" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Propostas</span>
                                                 </a>
                                                 {% endif %}
@@ -1280,21 +1427,25 @@
                                             <div class="menu-grupo-itens">
                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.painel_financeiro or request.user.perfil.tem_rotina.017 %}
                                                 <a href="{% url 'painel_financeiro' %}" class="menu-item {% if request.resolver_match.url_name == 'painel_financeiro' %}active{% endif %}" title="Painel Financeiro">
+<i class="fa-solid fa-chart-pie" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Painel Financeiro</span>
                                                 </a>
                                                 {% endif %}
                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_contas_pagar or request.user.perfil.tem_rotina.017 %}
                                                 <a href="{% url 'lista_contas_pagar' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_contas_pagar' %}active{% endif %}" title="Contas a Pagar">
+<i class="fa-solid fa-arrow-trend-down" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Contas a Pagar</span>
                                                 </a>
                                                 {% endif %}
                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_contas_receber or request.user.perfil.tem_rotina.018 %}
                                                 <a href="{% url 'lista_contas_receber' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_contas_receber' %}active{% endif %}" title="Contas a Receber">
+<i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Contas a Receber</span>
                                                 </a>
                                                 {% endif %}
                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_notas or request.user.perfil.tem_rotina.019 %}
                                                 <a href="{% url 'lista_notas' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_notas' or request.resolver_match.url_name == 'detalhe_nota' %}active{% endif %}" title="Notas Fiscais">
+<i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Notas Fiscais</span>
                                                 </a>
                                                 {% endif %}
@@ -1314,16 +1465,19 @@
                                             <div class="menu-grupo-itens">
                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_funcionarios or request.user.perfil.tem_rotina.021 %}
                                                 <a href="{% url 'lista_funcionarios' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_funcionarios' or request.resolver_match.url_name == 'editar_funcionario' %}active{% endif %}" title="Funcionários">
+<i class="fa-solid fa-users" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Funcionários</span>
                                                 </a>
                                                 {% endif %}
                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.funcionarios_por_setor or request.user.perfil.tem_rotina.021 %}
                                                 <a href="{% url 'funcionarios_por_setor' %}" class="menu-item {% if request.resolver_match.url_name == 'funcionarios_por_setor' %}active{% endif %}" title="Por Setor">
+<i class="fa-solid fa-people-group" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Por Setor</span>
                                                 </a>
                                                 {% endif %}
                                                 {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.lista_usuarios or request.user.perfil.tem_rotina.001 %}
                                                 <a href="{% url 'lista_usuarios' %}" class="menu-item {% if request.resolver_match.url_name == 'lista_usuarios' or request.resolver_match.url_name == 'criar_usuario' or request.resolver_match.url_name == 'editar_usuario' or request.resolver_match.url_name == 'detalhe_usuario' %}active{% endif %}" title="Usuários do Sistema">
+<i class="fa-solid fa-user-gear" aria-hidden="true"></i>
                                                     <span class="hide-on-collapse">Usuários do Sistema</span>
                                                 </a>
                                                 {% endif %}
@@ -1332,12 +1486,31 @@
                                     </div>
                                     {% endif %}
 
+                                    <div class="menu-grupo">
+                                        <a class="menu-grupo-titulo" data-bs-toggle="collapse" href="#modRelatorios" role="button"
+                                           aria-expanded="{% if request.resolver_match.url_name == 'cronograma_producao' %}true{% else %}false{% endif %}">
+                                            <span>RELATÓRIOS</span>
+                                            <i class="fa-solid fa-chevron-down menu-grupo-seta"></i>
+                                        </a>
+                                        <div class="collapse{% if request.resolver_match.url_name == 'cronograma_producao' %} show menu-grupo-atual{% endif %}" id="modRelatorios">
+                                            <div class="menu-grupo-itens">
+                                                {% if request.user.is_superuser or request.user.perfil and request.user.perfil.tem_rotina.cronograma_producao or request.user.perfil.tem_rotina.032 %}
+                                                <a href="{% url 'cronograma_producao' %}" class="menu-item {% if request.resolver_match.url_name == 'cronograma_producao' %}active{% endif %}" title="Cronograma de Produção">
+<i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
+                                                    <span class="hide-on-collapse">Cronograma de Produção</span>
+                                                </a>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </div>
+
                                 </div>
                     
                         </div>
                     </div>
                 </div>
                 {% endblock %}
+            </div>
             </div>
 
             <!-- Footer da Sidebar (Perfil do Usuário em cima e Copyright embaixo) -->
@@ -1348,14 +1521,21 @@
                             {% if request.user.perfil and request.user.perfil.foto %}
                                 <img src="{{ request.user.perfil.foto.url }}" alt="Perfil" class="user-avatar-img">
                             {% else %}
-                                <i class="fa-solid fa-user text-secondary fs-6"></i>
+                                <i class="fa-solid fa-user"></i>
                             {% endif %}
+                            <span class="user-profile-dot"></span>
                         </div>
                         <div class="flex-grow-1 overflow-hidden hide-on-collapse">
-                            <div class="fw-bold text-truncate small" style="color: inherit; font-size: 0.78rem;">{{ request.user.username|default:"Usuário" }}</div>
-                            <span class="text-muted d-flex align-items-center gap-1" style="font-size: 0.68rem;"><span style="width: 6px; height: 6px; background: #22c55e; border-radius: 50%; display: inline-block;"></span> Online</span>
+                            <div class="user-profile-name text-truncate">
+                                {{ request.user.get_full_name|default:request.user.username }}
+                            </div>
+                            <div class="user-profile-sub text-truncate">
+                                {% if request.user.is_superuser %}Administrador{% else %}Usuário{% endif %}
+                            </div>
                         </div>
-                        <i class="fa-solid fa-chevron-up text-muted small hide-on-collapse" style="font-size: 0.7rem;"></i>
+                        <span class="perfil-chevron hide-on-collapse">
+                            <i class="fa-solid fa-chevron-up"></i>
+                        </span>
                     </div>
 
                     {% comment %} data-bs-display="static" desliga o Popper neste dropdown.

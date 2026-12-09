@@ -1,0 +1,372 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block content %}
+<style>
+    .cr-wrap { padding: 1.25rem 1.5rem 2rem; }
+
+    /* ---- painel de filtros ---- */
+    .cr-filtro {
+        border: 1px solid var(--cv-line);
+        border-radius: var(--cv-radius, 12px);
+        background: var(--cv-surface);
+        padding: 1rem 1.1rem 1.1rem;
+        margin-bottom: 1rem;
+    }
+    .cr-filtro-topo {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: .75rem; flex-wrap: wrap; margin-bottom: .8rem;
+    }
+    .cr-filtro-titulo {
+        font-size: .72rem; font-weight: 800; letter-spacing: .09em;
+        text-transform: uppercase; color: var(--cv-text-muted);
+        display: flex; align-items: center; gap: .45rem;
+    }
+    .cr-filtro-titulo .cr-contador {
+        font-size: .68rem; letter-spacing: 0; text-transform: none;
+        font-weight: 600; color: var(--cv-blue);
+    }
+    .cr-busca {
+        position: relative; width: min(320px, 100%);
+    }
+    .cr-busca i {
+        position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+        font-size: .75rem; color: var(--cv-text-muted);
+    }
+    .cr-busca input {
+        width: 100%; height: 32px; border: 0; border-radius: 8px;
+        background: var(--cv-surface-2); padding: 0 10px 0 32px;
+        font-size: .85rem; color: var(--cv-text);
+    }
+    .cr-busca input:focus { outline: none; box-shadow: 0 0 0 3px rgba(37,99,235,.14); }
+
+    .cr-clientes {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: .25rem .75rem;
+        max-height: 230px; overflow-y: auto;
+        padding: .4rem .15rem .4rem 0;
+        border-top: 1px solid var(--cv-line);
+    }
+    .cr-cliente {
+        display: flex; align-items: center; gap: .55rem;
+        padding: .38rem .55rem; border-radius: 7px;
+        font-size: .875rem; color: var(--cv-text);
+        cursor: pointer; line-height: 1.2;
+    }
+    .cr-cliente:hover { background: var(--cv-surface-2); }
+    .cr-cliente input { width: 15px; height: 15px; margin: 0; accent-color: var(--cv-blue); flex: 0 0 auto; }
+    .cr-cliente span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cr-cliente.oculto { display: none; }
+
+    .cr-acoes {
+        display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
+        margin-top: .85rem; padding-top: .85rem; border-top: 1px solid var(--cv-line);
+    }
+    .cr-btn {
+        display: inline-flex; align-items: center; gap: .4rem;
+        height: 34px; padding: 0 .85rem; border-radius: 8px;
+        font-size: .84rem; font-weight: 600; border: 1px solid transparent;
+        cursor: pointer; text-decoration: none; line-height: 1;
+    }
+    .cr-btn-primario { background: var(--cv-blue); color: #fff; }
+    .cr-btn-primario:hover { filter: brightness(1.06); color: #fff; }
+    .cr-btn-neutro { background: transparent; border-color: var(--cv-line); color: var(--cv-text); }
+    .cr-btn-neutro:hover { background: var(--cv-surface-2); color: var(--cv-text); }
+    .cr-acoes .cr-espaco { flex: 1 1 auto; }
+
+    /* ---- KPIs ---- */
+    .cr-kpis {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: .65rem; margin-bottom: 1rem;
+    }
+    .cr-kpi {
+        border: 1px solid var(--cv-line); border-radius: 10px;
+        background: var(--cv-surface); padding: .7rem .85rem;
+    }
+    .cr-kpi-label {
+        font-size: .66rem; font-weight: 700; letter-spacing: .08em;
+        text-transform: uppercase; color: var(--cv-text-muted); margin-bottom: .15rem;
+    }
+    .cr-kpi-valor {
+        font-size: 1.55rem; font-weight: 800; line-height: 1.1;
+        color: var(--cv-text); font-variant-numeric: tabular-nums;
+    }
+    .cr-kpi-valor small { font-size: .72rem; font-weight: 600; color: var(--cv-text-muted); }
+
+    /* ---- tabela ---- */
+    .cr-tabela-bloco {
+        border: 1px solid var(--cv-line); border-radius: 10px;
+        background: var(--cv-surface); overflow: hidden;
+    }
+    .cr-tabela-scroll { overflow-x: auto; }
+    .cr-tabela { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    .cr-tabela thead th {
+        position: sticky; top: 0; z-index: 1;
+        background: var(--cv-surface-2);
+        font-size: .72rem; font-weight: 700; letter-spacing: .06em;
+        text-transform: uppercase; color: var(--cv-text-muted);
+        padding: .6rem .7rem; text-align: left; white-space: nowrap;
+        border-bottom: 1px solid var(--cv-line);
+    }
+    .cr-tabela tbody td {
+        padding: .55rem .7rem; border-bottom: 1px solid var(--cv-line);
+        color: var(--cv-text); vertical-align: middle;
+    }
+    .cr-tabela tbody tr:last-child td { border-bottom: 0; }
+    .cr-tabela tbody tr:hover { background: var(--cv-surface-2); }
+    .cr-tabela .cr-col-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cr-tabela .cr-cliente-nome { font-weight: 600; }
+    .cr-tabela .cr-produto { min-width: 220px; }
+    .cr-tabela .cr-produto small { display: block; color: var(--cv-text-muted); font-size: .78rem; margin-top: .1rem; }
+    .cr-tabela .cr-op { font-variant-numeric: tabular-nums; color: var(--cv-text-muted); white-space: nowrap; }
+    .cr-tabela .cr-vidro-sim { color: #0284c7; font-weight: 600; }
+    .cr-tabela .cr-vidro-nao { color: var(--cv-text-muted); }
+    .cr-vazio { padding: 2.5rem 1rem; text-align: center; color: var(--cv-text-muted); }
+    .cr-vazio i { font-size: 1.6rem; display: block; margin-bottom: .5rem; opacity: .5; }
+
+    .status-badge.status-concluida { --status-color: #16a34a; --status-bg: rgba(22, 163, 74, .10); }
+    .status-badge.status-sem { --status-color: #64748b; --status-bg: rgba(100, 116, 139, .10); }
+
+    [data-bs-theme="dark"] .cr-tabela thead th,
+    [data-bs-theme="dark"] .cr-filtro { background: var(--cv-surface); }
+    [data-bs-theme="dark"] .cr-tabela thead th { background: var(--cv-surface-2); }
+
+    /* cabecalho/rodape so na impressao direta (Ctrl+P) */
+    .cr-print-header, .cr-print-footer { display: none; }
+
+    @media print {
+        .sidebar-casanova, .mobile-topbar, .sidebar-backdrop,
+        .cr-filtro, .cr-acoes, .page-header-actions, .cr-kpis,
+        .cr-status-resumo { display: none !important; }
+        .main-content-area, .app-container { height: auto !important; overflow: visible !important; }
+        .cr-wrap { padding: 0; }
+        .cr-tabela-bloco { border: 0; }
+        .cr-tabela { font-size: 10pt; }
+        .cr-tabela thead th { background: #eef3fb !important; color: #0b3882 !important; }
+        .cr-tabela tfoot th { background: #eef3fb !important; color: #0b3882 !important; }
+
+        .cr-print-header {
+            display: flex; align-items: center; gap: 10mm;
+            border-bottom: 1.2pt solid #0b3882; padding-bottom: 2mm; margin-bottom: 4mm;
+        }
+        .cr-print-header img { height: 17mm; }
+        .cr-print-header .cr-ph-titulo { font-size: 13pt; font-weight: bold; color: #0b3882; }
+        .cr-print-header .cr-ph-sub { font-size: 8pt; color: #475569; }
+        .cr-print-header .cr-ph-dir { margin-left: auto; text-align: right; font-size: 8pt; color: #475569; }
+        .cr-print-header .cr-ph-dir b { color: #0b3882; }
+        .cr-print-footer {
+            display: block; margin-top: 4mm; padding-top: 2mm;
+            border-top: .5pt solid #d7dee8; font-size: 7pt; color: #64748b;
+        }
+        @page { size: A4 portrait; margin: 10mm 13mm; }
+    }
+</style>
+
+<div class="cr-wrap">
+    {% include 'core/partials/messages.html' %}
+
+    {% url 'menu_principal' as url_inicio %}
+    {% include 'core/partials/page_header.html' with titulo="Cronograma de Produção" subtitulo="Selecione os clientes para ver todas as OPs em andamento e a programar." voltar_url=url_inicio %}
+
+    <div class="cr-print-header">
+        <img src="{% static 'img/logo_semfundo.png' %}" alt="Casanova">
+        <div>
+            <div class="cr-ph-titulo">CRONOGRAMA DE PRODUÇÃO</div>
+            <div class="cr-ph-sub">{{ selecionados|join:' · ' }}</div>
+        </div>
+        <div class="cr-ph-dir">
+            <b>{% now "d/m/Y" %}</b><br>
+            Cronograma de produção · Casanova Esquadrias Prime
+        </div>
+    </div>
+
+    <form method="GET" action="" id="formCronograma">
+        <div class="cr-filtro">
+            <div class="cr-filtro-topo">
+                <div class="cr-filtro-titulo">
+                    <i class="fa-solid fa-users"></i> Clientes
+                    <span class="cr-contador" id="contadorSelecionados">{{ selecionados|length }} selecionado{{ selecionados|length|pluralize }}</span>
+                </div>
+                <div class="cr-busca">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="buscaCliente" placeholder="Filtrar a lista de clientes..." autocomplete="off">
+                </div>
+            </div>
+
+            <div class="cr-clientes" id="listaClientes">
+                {% for cliente in clientes %}
+                <label class="cr-cliente" data-nome="{{ cliente|lower }}">
+                    <input type="checkbox" name="clientes" value="{{ cliente }}"
+                           {% if cliente in selecionados %}checked{% endif %}>
+                    <span title="{{ cliente }}">{{ cliente }}</span>
+                </label>
+                {% empty %}
+                <div class="cr-vazio" style="grid-column: 1 / -1; padding: 1.2rem 0;">
+                    Nenhum cliente encontrado nas OPs cadastradas.
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="cr-acoes">
+                <button type="submit" class="cr-btn cr-btn-primario">
+                    <i class="fa-solid fa-filter"></i> Gerar relatório
+                </button>
+                <a href="{{ request.path }}" class="cr-btn cr-btn-neutro">
+                    <i class="fa-solid fa-eraser"></i> Limpar
+                </a>
+                <button type="button" class="cr-btn cr-btn-neutro" id="btnTodos">
+                    <i class="fa-solid fa-check-double"></i> Selecionar todos
+                </button>
+                <span class="cr-espaco"></span>
+                {% if linhas %}
+                <a class="cr-btn cr-btn-neutro" target="_blank" rel="noopener"
+                   href="{% url 'cronograma_producao_pdf' %}?{{ querystring }}&inline=1">
+                    <i class="fa-solid fa-print"></i> Imprimir (PDF)
+                </a>
+                <a class="cr-btn cr-btn-neutro" href="{% url 'cronograma_producao_pdf' %}?{{ querystring }}">
+                    <i class="fa-solid fa-file-arrow-down"></i> Baixar PDF
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </form>
+
+    {% if linhas %}
+    <div class="cr-kpis">
+        <div class="cr-kpi">
+            <div class="cr-kpi-label">OPs no relatório</div>
+            <div class="cr-kpi-valor">{{ total_ops }}</div>
+        </div>
+        <div class="cr-kpi">
+            <div class="cr-kpi-label">Peças</div>
+            <div class="cr-kpi-valor">{{ total_pecas|numero }}</div>
+        </div>
+        <div class="cr-kpi">
+            <div class="cr-kpi-label">Peso total</div>
+            <div class="cr-kpi-valor">{{ total_peso|casas:3 }} <small>kg</small></div>
+        </div>
+        <div class="cr-kpi">
+            <div class="cr-kpi-label">Clientes</div>
+            <div class="cr-kpi-valor">{{ selecionados|length }}</div>
+        </div>
+    </div>
+
+    <div class="cr-tabela-bloco">
+        <div class="cr-tabela-scroll">
+            <table class="cr-tabela">
+                <thead>
+                    <tr>
+                        <th>Cliente</th>
+                        <th>Obra</th>
+                        <th>OP</th>
+                        <th>Produto</th>
+                        <th>Vidro</th>
+                        <th>Setor atual</th>
+                        <th>Status</th>
+                        <th style="text-align:right;">Peso (kg)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for linha in linhas %}
+                    <tr>
+                        <td class="cr-cliente-nome">{{ linha.cliente }}</td>
+                        <td>{{ linha.obra }}</td>
+                        <td class="cr-op">{{ linha.op }}</td>
+                        <td class="cr-produto">
+                            {{ linha.produto|default:linha.esquadria }}
+                            {% if linha.produto %}<small>{{ linha.esquadria }}</small>{% endif %}
+                        </td>
+                        <td>
+                            {% if linha.vidro_tipo == 'sim' %}
+                                <span class="cr-vidro-sim">{{ linha.vidro }}</span>
+                            {% elif linha.vidro_tipo == 'nao' %}
+                                <span class="cr-vidro-nao">{{ linha.vidro }}</span>
+                            {% else %}
+                                {{ linha.vidro }}
+                            {% endif %}
+                        </td>
+                        <td>{{ linha.setor }}</td>
+                        <td><span class="status-badge {{ linha.classe }}">{{ linha.status }}</span></td>
+                        <td class="cr-col-num">{{ linha.peso|casas:3 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="7" style="text-align:right; font-size:.8rem;">Total ({{ total_ops }} OPs · {{ total_pecas|numero }} peças)</th>
+                        <th class="cr-col-num" style="font-size:.95rem;">{{ total_peso|casas:3 }}</th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    {% if por_status %}
+    <div class="cr-status-resumo" style="margin-top:.75rem; display:flex; gap:.5rem; flex-wrap:wrap;">
+        {% for nome, qtd in por_status %}
+        <span class="status-badge {% if nome == 'Concluída' %}status-concluida{% elif nome == 'Liberada' %}status-liberada{% elif nome == 'Em produção' %}status-producao{% else %}status-sem{% endif %}">{{ nome }}: {{ qtd }}</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% elif selecionados %}
+    <div class="cr-tabela-bloco">
+        <div class="cr-vazio">
+            <i class="fa-solid fa-inbox"></i>
+            Nenhuma OP encontrada para os clientes selecionados.
+        </div>
+    </div>
+    {% else %}
+    <div class="cr-tabela-bloco">
+        <div class="cr-vazio">
+            <i class="fa-solid fa-hand-pointer"></i>
+            Marque um ou mais clientes acima e clique em <strong>Gerar relatório</strong>.
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="cr-print-footer">
+        Casanova Esquadrias Prime · emitido por {{ request.user.get_full_name|default:request.user.username }} · {% now "d/m/Y" %}
+    </div>
+</div>
+
+<script>
+(function () {
+    const lista = document.getElementById('listaClientes');
+    const busca = document.getElementById('buscaCliente');
+    const contador = document.getElementById('contadorSelecionados');
+    const caixas = () => lista ? Array.from(lista.querySelectorAll('input[type=checkbox]')) : [];
+
+    function atualizarContador() {
+        const n = caixas().filter(c => c.checked).length;
+        contador.textContent = n + (n === 1 ? ' selecionado' : ' selecionados');
+    }
+
+    if (busca) {
+        busca.addEventListener('input', function () {
+            const termo = this.value.trim().toLowerCase();
+            lista.querySelectorAll('.cr-cliente').forEach(function (label) {
+                const nome = label.dataset.nome || '';
+                label.classList.toggle('oculto', termo !== '' && !nome.includes(termo));
+            });
+        });
+    }
+
+    caixas().forEach(c => c.addEventListener('change', atualizarContador));
+
+    const btnTodos = document.getElementById('btnTodos');
+    if (btnTodos) {
+        btnTodos.addEventListener('click', function () {
+            const alvos = caixas().filter(c => !c.closest('.cr-cliente').classList.contains('oculto'));
+            const marcar = alvos.some(c => !c.checked);
+            alvos.forEach(c => { c.checked = marcar; });
+            btnTodos.innerHTML = marcar
+                ? '<i class="fa-solid fa-xmark"></i> Desmarcar todos'
+                : '<i class="fa-solid fa-check-double"></i> Selecionar todos';
+            atualizarContador();
+        });
+    }
+})();
+</script>
+{% endblock %}

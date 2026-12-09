@@ -12,6 +12,7 @@ O leitor de QR Code funciona como teclado: digita o ID da OP e
 pressiona Enter. A tela de escaneamento mantém o campo sempre focado.
 """
 import logging
+from urllib.parse import quote
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -19,6 +20,7 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import redirect, render
+from django.urls import reverse
 
 from core.models import (
     MovimentacaoOP,
@@ -99,6 +101,39 @@ def _setor_do_usuario(user, setor_param=''):
     if perfil and perfil.setor_producao_id:
         return perfil.setor_producao
     return None
+
+
+def _painel_mesas():
+    """Estado das 7 mesas: qual OP está em produção, desde quando e quem bipou.
+
+    Sete operadores usam o MESMO computador. Um único "última leitura" na tela
+    faz o segundo achar que a OP do primeiro é a dele — por isso a tela mostra
+    uma coluna por mesa, e não um estado global.
+    """
+    mesas = {n: None for n in range(1, 8)}
+    movs = (
+        MovimentacaoOP.objects
+        .filter(setor='mesa', mesa__isnull=False, data_saida__isnull=True)
+        .select_related('rastreio', 'usuario_entrada')
+        .order_by('-data_entrada')
+    )
+    agora = timezone.localtime()
+    for m in movs:
+        if m.mesa not in mesas or mesas[m.mesa] is not None:
+            continue  # mantém a movimentação mais recente da mesa
+        r = m.rastreio
+        entrada = timezone.localtime(m.data_entrada) if m.data_entrada else None
+        minutos = int((agora - entrada).total_seconds() // 60) if entrada else 0
+        usu = m.usuario_entrada
+        mesas[m.mesa] = {
+            'op_id': r.op_id if r else None,
+            'op_numero': (r.op_numero or r.op_id) if r else '',
+            'variante': ((r.variante or r.produto or '') if r else ''),
+            'desde': entrada.strftime('%H:%M') if entrada else '',
+            'minutos': minutos,
+            'usuario': (usu.get_full_name() or usu.username) if usu else '',
+        }
+    return [{'numero': n, 'info': mesas[n]} for n in range(1, 8)]
 
 
 def _pode_gerenciar(user):
@@ -313,6 +348,7 @@ def _registrar_por_setor(request, op_id, setor_usuario, vidro='', observacao_sai
                 f'pelo setor de {primeiro.nome if primeiro else "Estoque"}.',
                 None,
                 False,
+                False,
             )
         # Busca dados da ObraOP
         obra_op = _buscar_obra_op_por_id(op_id)
@@ -371,22 +407,32 @@ def _registrar_por_setor(request, op_id, setor_usuario, vidro='', observacao_sai
     if rastreio.setor_atual == 'mesa' and codigo_setor == 'mesa':
         # Se está no mesmo setor (Mesa) e não bipou a saída ainda → 2º bip
         if not rastreio.aguardando_saida:
-            # 1º passo do 2º bip: pedir número da mesa (1-7)
-            if mesa is None:
+            # A mesa já foi escolhida na ENTRADA (é a identidade do operador
+            # neste PC compartilhado). Aqui só confirma a mesa gravada.
+            mov_aberta = (
+                MovimentacaoOP.objects
+                .filter(rastreio=rastreio, setor='mesa', data_saida__isnull=True)
+                .order_by('-pk')
+                .first()
+            )
+            mesa_num = None
+            if mesa not in (None, ''):
+                try:
+                    mesa_num = int(mesa)
+                    if mesa_num < 1 or mesa_num > 7:
+                        return ('Número da mesa inválido. Informe um número de 1 a 7.', None, False, False)
+                except (ValueError, TypeError):
+                    return ('Número da mesa inválido. Informe um número de 1 a 7.', None, False, False)
+            elif mov_aberta and mov_aberta.mesa:
+                mesa_num = mov_aberta.mesa
+            else:
+                # OP antiga (entrada feita antes desta regra): pergunta agora.
                 return (
                     None,
                     {'rastreio': rastreio, 'setor': setor_usuario, 'iniciou': False, 'bip': 'entrada', 'precisa_mesa': True},
                     True,  # precisa_mesa
                     False, # precisa_vidro
                 )
-            
-            # Validar mesa (1-7)
-            try:
-                mesa_num = int(mesa)
-                if mesa_num < 1 or mesa_num > 7:
-                    return ('Número da mesa inválido. Informe um número de 1 a 7.', None, False, False)
-            except (ValueError, TypeError):
-                return ('Número da mesa inválido. Informe um número de 1 a 7.', None, False, False)
             
             # 2º passo do 2º bip: pedir vidro (sim/não)
             if vidro not in ('sim', 'nao'):
@@ -514,9 +560,13 @@ def _registrar_por_setor(request, op_id, setor_usuario, vidro='', observacao_sai
                 'OP %s liberada do setor %s (2º bip) — usuário %s',
                 op_id, setor_usuario.nome, request.user.username,
             )
+            # `proximo_setor`: a tela de Produção mostra em letras grandes
+            # para onde a OP vai ("Agora vai para USINAGEM").
+            prox = _proximo_setor(codigo_setor, rastreio.tem_vidro)
             return (
                 None,
-                {'rastreio': rastreio, 'setor': setor_usuario, 'iniciou': False, 'bip': 'saida'},
+                {'rastreio': rastreio, 'setor': setor_usuario, 'iniciou': False, 'bip': 'saida',
+                 'proximo_setor': prox.nome if prox else 'Expedição (fim do fluxo)'},
                 False,
                 False,
             )
@@ -557,6 +607,28 @@ def _registrar_por_setor(request, op_id, setor_usuario, vidro='', observacao_sai
         )
 
     # --- Receber no próximo setor (1º bip) ---
+    # SETOR MESA: a mesa é a identidade do operador (os 7 mesários usam o MESMO
+    # login neste computador). Por isso ela é perguntada JÁ NA ENTRADA, e fica
+    # gravada na movimentação — assim o painel mostra a OP de cada mesa e o
+    # próximo que senta no PC não confunde a OP do colega com a dele.
+    mesa_entrada = None
+    if codigo_setor == 'mesa':
+        if mesa not in (None, ''):
+            try:
+                mesa_entrada = int(mesa)
+                if mesa_entrada < 1 or mesa_entrada > 7:
+                    return ('Número da mesa inválido. Informe um número de 1 a 7.', None, False, False)
+            except (ValueError, TypeError):
+                return ('Número da mesa inválido. Informe um número de 1 a 7.', None, False, False)
+        else:
+            return (
+                None,
+                {'rastreio': rastreio, 'setor': setor_usuario, 'iniciou': False,
+                 'bip': 'entrada', 'precisa_mesa': True},
+                True,   # precisa_mesa
+                False,  # precisa_vidro
+            )
+
     with transaction.atomic():
         rastreio.setor_atual = codigo_setor
         rastreio.aguardando_saida = False
@@ -570,6 +642,7 @@ def _registrar_por_setor(request, op_id, setor_usuario, vidro='', observacao_sai
             rastreio=rastreio,
             setor=codigo_setor,
             setor_nome=setor_usuario.nome,
+            mesa=mesa_entrada,
             usuario_entrada=request.user,
             observacao_entrada='Recebimento no setor',
             data_entrada=timezone.now(),
@@ -580,11 +653,14 @@ def _registrar_por_setor(request, op_id, setor_usuario, vidro='', observacao_sai
             op_id, setor_usuario.nome, request.user.username,
         )
 
-    # Se acabou de chegar na Mesa, NÃO pergunta vidro no 1º bip
-    # O vidro será perguntado no 2º bip (saída da Mesa)
-    # if codigo_setor == 'mesa':
-    #     if rastreio.tem_vidro is None:
-    #         return (None, None, True)  # precisa_vidro=True
+    if mesa_entrada:
+        return (
+            None,
+            {'rastreio': rastreio, 'setor': setor_usuario, 'iniciou': False,
+             'bip': 'entrada', 'mesa': mesa_entrada},
+            False,
+            False,
+        )
 
     return (None, {'rastreio': rastreio, 'setor': setor_usuario, 'iniciou': False, 'bip': 'entrada'}, False, False)
 
@@ -900,6 +976,24 @@ def rastreio_op(request, op_id):
         })
 
     rastreio = RastreioOP.objects.filter(op_id=op_id).first()
+
+    if request.method == 'POST' and request.POST.get('acao') == 'finalizar_op':
+        # Atalho de gestão: encerra a OP direto na Expedição, sem bipar setor a setor.
+        if not request.user.is_superuser:
+            messages.error(
+                request,
+                'Somente o superusuário pode finalizar a OP direto na Expedição.',
+            )
+        else:
+            from core.views.ordem_producao import _finalizar_op_na_expedicao
+
+            obra_op_post = _buscar_obra_op_por_id(op_id)
+            if not obra_op_post:
+                messages.error(request, f'OP {op_id} não encontrada na Ordem de Produção.')
+            else:
+                feito, msg = _finalizar_op_na_expedicao(obra_op_post, request.user)
+                (messages.success if feito else messages.error)(request, msg)
+        return redirect('rastreio_op', op_id=op_id)
 
     obra_op = _buscar_obra_op_por_id(op_id)
 
@@ -1365,6 +1459,31 @@ def _achar_por_documento(doc):
     return ObraOP.objects.filter(codigo_esquadria__iexact=doc).first()
 
 
+def _qr_svg_etiqueta(conteudo):
+    """QR Code em SVG (tamanho controlado pelo CSS) para a etiqueta da mesa.
+
+    O conteúdo é EXATAMENTE o mesmo do QR da folha da OP (JSON com id/op/obra/
+    esquadria), então o leitor já existente continua funcionando — e a rotina
+    de romaneio da Expedição vai poder usar o mesmo código.
+    """
+    import re
+    import qrcode
+    import qrcode.image.svg
+
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=10,
+        border=1,
+    )
+    qr.add_data(str(conteudo))
+    qr.make(fit=True)
+    svg = qr.make_image(image_factory=qrcode.image.svg.SvgPathImage).to_string().decode('utf-8')
+    svg = re.sub(r'width="[^"]*"\s*', '', svg, count=1)
+    svg = re.sub(r'height="[^"]*"\s*', '', svg, count=1)
+    return svg.replace('<svg ', '<svg preserveAspectRatio="xMidYMid meet" ', 1)
+
+
 def _extrair_op_id_do_qr(codigo):
     """Extrai o pk da ObraOP a partir do que o leitor enviou.
 
@@ -1544,6 +1663,20 @@ def producao(request):
                     if precisa_vidro or precisa_mesa or precisa_quantidade_etiqueta:
                         op_id_pendente = op_id
 
+    # Tempo até a tela voltar sozinha ao estado neutro. Sete operadores usam o
+    # MESMO login neste PC: se o resultado do colega fica na tela, o próximo
+    # acha que a OP é dele. Só conta nos estados FINAIS (nunca durante as
+    # perguntas de mesa/vidro/quantidade).
+    reset_segundos = 0
+    if not (precisa_mesa or precisa_vidro or precisa_quantidade_etiqueta):
+        if resultado and resultado.get('bip') in ('entrada', 'saida'):
+            reset_segundos = 22 if resultado.get('bip') == 'entrada' else 14
+        elif erro:
+            reset_segundos = 14
+        elif resultado and (resultado.get('liberada_com_sucesso') or resultado.get('vidro_definido')):
+            reset_segundos = 14
+
+    setor_atual = _setor_do_usuario(request.user, setor_param)
     context = {
         'codigo': codigo,
         'erro': erro,
@@ -1555,110 +1688,18 @@ def producao(request):
         'tem_vidro_ctx': vidro in ('sim',),
         'op_id_pendente': op_id_pendente,
         'setor_param': setor_param,
-        'setor_usuario': _setor_do_usuario(request.user, setor_param),
+        'setor_usuario': setor_atual,
         'pode_registrar': _pode_registrar(request.user),
+        # Vários operadores no MESMO computador: cada leitura precisa dizer
+        # quem registrou e quando, e a tela volta sozinha ao estado neutro.
+        'registrado_por': (request.user.get_full_name() or request.user.username),
+        'registrado_em': timezone.localtime(),
+        'painel_mesas': _painel_mesas(),
+        'mostrar_painel_mesas': bool(setor_atual and setor_atual.codigo == 'mesa'),
+        'reset_segundos': reset_segundos,
+        'url_limpa': reverse('producao') + (f'?setor={quote(setor_param)}' if setor_param else ''),
     }
     return render(request, 'core/industria/producao.html', context)
-    """Finaliza o trabalho do setor (2º bip) a partir da tela de Produção.
-
-    Diferente de `registrar_movimentacao`, esta view NÃO manda o operador para
-    a tela de rastreio (que é a visão do gestor) — ela volta para a própria
-    tela de Produção, pronta para a próxima leitura.
-    """
-    setor_param = request.POST.get('setor', '').strip()
-    op_id = request.POST.get('op_id', '').strip()
-    quantidade = request.POST.get('quantidade_produzida', '').strip()
-    observacao = request.POST.get('observacao', '').strip()
-
-    context = {
-        'codigo': '',
-        'erro': None,
-        'resultado': None,
-        'precisa_vidro': False,
-        'op_id_pendente': None,
-        'setor_param': setor_param,
-        'setor_usuario': _setor_do_usuario(request.user, setor_param),
-        'pode_registrar': _pode_registrar(request.user),
-    }
-
-    if not _pode_registrar(request.user):
-        context['erro'] = 'Seu usuário não está liberado para registrar produção.'
-        return render(request, 'core/industria/producao.html', context)
-
-    try:
-        op_id_int = int(op_id)
-    except (TypeError, ValueError):
-        context['erro'] = 'OP inválida.'
-        return render(request, 'core/industria/producao.html', context)
-
-    rastreio = RastreioOP.objects.filter(op_id=op_id_int).first()
-    if not rastreio:
-        context['erro'] = 'Rastreio não encontrado. Bipe a OP novamente.'
-        return render(request, 'core/industria/producao.html', context)
-
-    if rastreio.aguardando_saida:
-        context['erro'] = (
-            f'A OP já foi liberada do setor de {rastreio.setor_atual_nome}. '
-            f'Bipe a próxima peça.'
-        )
-        return render(request, 'core/industria/producao.html', context)
-
-    # Quantidade produzida — OPCIONAL nesta tela (não é mais coletada).
-    # O campo continua aceito para não quebrar chamadas antigas, e se vier
-    # algum valor ele ainda é validado contra o total da OP.
-    qtd = None
-    if quantidade:
-        try:
-            qtd = int(quantidade)
-            if qtd < 0:
-                raise ValueError
-        except ValueError:
-            context['erro'] = 'Quantidade inválida. Informe apenas números.'
-            context['resultado'] = {
-                'rastreio': rastreio,
-                'bip': 'entrada',
-                'setor': context['setor_usuario'],
-            }
-            return render(request, 'core/industria/producao.html', context)
-
-        # Nao deixa informar mais pecas do que a OP pede
-        erro_qtd = _validar_quantidade(rastreio, qtd)
-        if erro_qtd:
-            context['erro'] = erro_qtd
-            context['resultado'] = {
-                'rastreio': rastreio,
-                'bip': 'entrada',
-                'setor': context['setor_usuario'],
-            }
-            return render(request, 'core/industria/producao.html', context)
-
-    with transaction.atomic():
-        MovimentacaoOP.objects.filter(
-            rastreio=rastreio,
-            setor=rastreio.setor_atual,
-            data_saida__isnull=True,
-        ).update(
-            data_saida=timezone.now(),
-            usuario_saida=request.user,
-            observacao_saida=observacao,
-            quantidade_produzida=qtd,
-        )
-        rastreio.aguardando_saida = True
-        rastreio.save(update_fields=['aguardando_saida'])
-
-    logger.info(
-        'Produção: OP %s liberada do setor %s — usuário %s, qtd %s',
-        op_id_int, rastreio.setor_atual_nome, request.user.username, qtd,
-    )
-
-    context['resultado'] = {
-        'rastreio': rastreio,
-        'bip': 'saida',
-        'setor': context['setor_usuario'],
-        'quantidade_produzida': qtd,
-    }
-    return render(request, 'core/industria/producao.html', context)
-
 @login_required(login_url='login')
 @requer_rotina('rastreio_producao')
 def escanear(request):
@@ -1821,13 +1862,27 @@ def _producao_finalizar(request):
         # Gera a página HTML das etiquetas (tamanho 104mm x 50,8mm) para
         # impressão via navegador — o operador escolhe a etiquetadora no
         # diálogo de impressão. Cada etiqueta sai numa página/quebra própria.
+        # `voltar_url`: depois de imprimir, a tela da etiqueta fecha sozinha e
+        # volta para a Produção, pronta para o próximo bip (preserva o setor
+        # de quem está simulando como superusuário).
         from core.models import ObraOP
         obra_op_etq = ObraOP.objects.select_related('obra').filter(pk=op_id_int).first()
         if obra_op_etq:
+            voltar = reverse('producao')
+            if setor_param:
+                voltar = f'{voltar}?setor={quote(setor_param)}'
+            try:
+                from core.views.ordem_producao import _conteudo_barcode
+                qr_svg = _qr_svg_etiqueta(_conteudo_barcode(op_id_int))
+            except Exception:
+                qr_svg = ''
             return render(request, 'core/industria/etiqueta_caixilho.html', {
                 'obra_op': obra_op_etq,
                 'mesa': int(mesa_post) if mesa_post.isdigit() else 1,
                 'qtd_etiquetas': qtd_mesa if qtd_mesa and qtd_mesa > 0 else 1,
+                'voltar_url': voltar,
+                'qr_svg': qr_svg,
+                'qr_op_id': op_id_int,
             })
 
         context['resultado'] = resultado_mesa

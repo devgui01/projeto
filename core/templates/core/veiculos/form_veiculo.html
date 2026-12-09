@@ -2,159 +2,233 @@
 {% load static %}
 
 {% block content %}
-<div class="container-fluid px-4 py-3">
-    <div class="form-page">
-        {% include 'core/partials/messages.html' %}
+<style>
+    .form-secao {
+        border: 1px solid var(--cv-line); border-radius: var(--cv-radius);
+        background: var(--cv-surface); margin-bottom: 1rem; overflow: hidden;
+    }
+    .form-secao > .cab {
+        padding: .6rem .9rem; background: var(--cv-surface-2);
+        border-bottom: 1px solid var(--cv-line);
+        font-size: .7rem; font-weight: 800; letter-spacing: .6px;
+        text-transform: uppercase; color: var(--cv-blue);
+        display: flex; align-items: center; gap: .45rem;
+    }
+    .form-secao > .corpo { padding: .9rem .9rem .4rem; }
+    .campo-obs { font-size: .65rem; color: var(--cv-text-muted); }
+    .obrig { color: #dc2626; font-weight: 800; }
+</style>
 
-        {% url 'lista_veiculos' as url_lista %}
-        {% include 'core/partials/page_header.html' with titulo="Editar Veículo" subtitulo="Atualize as informações do veículo na frota." voltar_url=url_lista voltar_texto="Voltar à Lista" %}
+<div class="container-fluid py-4">
+    {% include 'core/partials/messages.html' %}
 
-        <div class="card form-card">
-            <div class="card-header">
-                <i class="fa-solid fa-truck text-primary"></i> Informações do Veículo
+    {% if veiculo %}
+        {% url 'detalhe_veiculo' veiculo.pk as url_voltar %}
+        {% include 'core/partials/page_header.html' with titulo="Editar Veículo" subtitulo=veiculo.placa voltar_url=url_voltar %}
+    {% else %}
+        {% url 'lista_veiculos' as url_voltar %}
+        {% include 'core/partials/page_header.html' with titulo="Novo Veículo" subtitulo="Cadastro de veículo da frota" voltar_url=url_voltar %}
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+
+        <!-- Identificação -->
+        <div class="form-secao">
+            <div class="cab"><i class="fa-solid fa-id-card"></i> Identificação</div>
+            <div class="corpo">
+                <div class="row g-3">
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold">Placa <span class="obrig">*</span></label>
+                        <input type="text" name="placa" class="form-control text-uppercase" maxlength="10"
+                               value="{{ dados.placa }}" placeholder="ABC1D23">
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <label class="form-label small fw-semibold">Marca / Modelo <span class="obrig">*</span></label>
+                        <input type="text" name="marca_modelo" class="form-control"
+                               value="{{ dados.marca_modelo }}"
+                               placeholder="Ex.: IVECO Daily 35-150">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold">Ano <span class="obrig">*</span></label>
+                        <input type="number" name="ano_fabricacao" class="form-control" min="1950" max="2100"
+                               value="{{ dados.ano_fabricacao }}">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold">Cor</label>
+                        <input type="text" name="cor" class="form-control"
+                               value="{{ dados.cor }}">
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small fw-semibold">Chassi</label>
+                        <input type="text" name="chassi" class="form-control" maxlength="50"
+                               value="{{ dados.chassi }}">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-semibold">RENAVAM</label>
+                        <input type="text" name="renavam" class="form-control" maxlength="20"
+                               value="{{ dados.renavam }}">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold">UF</label>
+                        <input type="text" name="uf" class="form-control text-uppercase" maxlength="2"
+                               value="{{ dados.uf }}">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-semibold">Combustível</label>
+                        <input type="text" name="tipo_combustivel" class="form-control"
+                               value="{{ dados.tipo_combustivel }}"
+                               placeholder="Diesel S10">
+                    </div>
+                </div>
             </div>
-            <div class="card-body">
-                <form method="POST" id="formVeiculo" class="needs-validation" novalidate>
-                    {% csrf_token %}
+        </div>
 
-                    <div class="row g-3">
-                    <!-- Placa -->
-                    <div class="col-md-4">
-                        <label for="placa" class="form-label fw-semibold small">Placa <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control form-control-sm" id="placa" name="placa" value="{{ veiculo.placa }}" required style="text-transform: uppercase;" placeholder="EX: ABC1D23">
+        <!-- Capacidade -->
+        <div class="form-secao">
+            <div class="cab"><i class="fa-solid fa-cubes"></i> Capacidade e Medidas</div>
+            <div class="corpo">
+                <div class="row g-3">
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold">Compr. baú (m)</label>
+                        <input type="text" name="comprimento_bau" class="form-control"
+                               value="{{ dados.comprimento_bau }}">
                     </div>
-
-                    <!-- Chassi -->
-                    <div class="col-md-8">
-                        <label for="chassi" class="form-label fw-semibold small">Chassi</label>
-                        <input type="text" class="form-control form-control-sm" id="chassi" name="chassi" value="{{ veiculo.chassi|default_if_none:'' }}" placeholder="Número do chassi">
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold">Largura baú (m)</label>
+                        <input type="text" name="largura_bau" class="form-control"
+                               value="{{ dados.largura_bau }}">
                     </div>
-
-                    <!-- Marca / Modelo -->
-                    <div class="col-md-6">
-                        <label for="marca_modelo" class="form-label fw-semibold small">Marca / Modelo <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control form-control-sm" id="marca_modelo" name="marca_modelo" value="{{ veiculo.marca_modelo }}" required placeholder="Ex: Ford Ranger">
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold">Altura baú (m)</label>
+                        <input type="text" name="altura_bau" class="form-control"
+                               value="{{ dados.altura_bau }}">
                     </div>
-
-                    <!-- Ano de Fabricação -->
-                    <div class="col-md-3">
-                        <label for="ano_fabricacao" class="form-label fw-semibold small">Ano de Fabricação <span class="text-danger">*</span></label>
-                        <input type="number" class="form-control form-control-sm" id="ano_fabricacao" name="ano_fabricacao" value="{{ veiculo.ano_fabricacao|default_if_none:'' }}" required placeholder="Ex: 2026">
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold">Cap. volumétrica (m³) <span class="obrig">*</span></label>
+                        <input type="text" name="capacidade_volumetrica" class="form-control"
+                               value="{{ dados.capacidade_volumetrica }}">
                     </div>
-
-                    <!-- Cor -->
-                    <div class="col-md-3">
-                        <label for="cor" class="form-label fw-semibold small">Cor</label>
-                        <input type="text" class="form-control form-control-sm" id="cor" name="cor" value="{{ veiculo.cor|default_if_none:'' }}" placeholder="Ex: Prata">
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold">Carga útil (kg)</label>
+                        <input type="text" name="capacidade_kg" class="form-control"
+                               value="{{ dados.capacidade_kg }}">
                     </div>
-
-                    <!-- Tipo de Combustível -->
-                    <div class="col-md-4">
-                        <label for="tipo_combustivel" class="form-label fw-semibold small">Tipo de Combustível</label>
-                        <select class="form-select form-select-sm" id="tipo_combustivel" name="tipo_combustivel">
-                            <option value="">Selecione...</option>
-                            <option value="Gasolina" {% if veiculo.tipo_combustivel == "Gasolina" %}selected{% endif %}>Gasolina</option>
-                            <option value="Etanol" {% if veiculo.tipo_combustivel == "Etanol" %}selected{% endif %}>Etanol</option>
-                            <option value="Diesel" {% if veiculo.tipo_combustivel == "Diesel" %}selected{% endif %}>Diesel</option>
-                            <option value="Flex" {% if veiculo.tipo_combustivel == "Flex" %}selected{% endif %}>Flex</option>
-                            <option value="Elétrico" {% if veiculo.tipo_combustivel == "Elétrico" %}selected{% endif %}>Elétrico</option>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold">Tanque (L)</label>
+                        <input type="text" name="litros_tanque" class="form-control"
+                               value="{{ dados.litros_tanque }}">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold">Consumo (km/L) <span class="obrig">*</span></label>
+                        <input type="text" name="consumo_combustivel" class="form-control"
+                               value="{{ dados.consumo_combustivel }}">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold">KM atual</label>
+                        <input type="number" name="km_atual" class="form-control" min="0"
+                               value="{{ dados.km_atual }}">
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold">Carroceria</label>
+                        <select name="tipo_carroceria" class="form-select">
+                            <option value="">—</option>
+                            {% for valor, nome in carrocerias %}
+                            <option value="{{ valor }}"
+                                {% if dados.tipo_carroceria == valor %}selected{% endif %}>
+                                {{ nome }}
+                            </option>
+                            {% endfor %}
                         </select>
                     </div>
-<!-- ===== Campos numéricos e dimensões ===== -->
- <!-- Litros do Tanque -->
- <div class="col-md-4">
-    <label for="litros_tanque" class="form-label fw-semibold small">Litros do Tanque (L)</label>
-    <input type="number" step="0.01" class="form-control form-control-sm" id="litros_tanque" name="litros_tanque" value="{% if veiculo.litros_tanque %}{{ veiculo.litros_tanque|stringformat:'s' }}{% endif %}" placeholder="Ex: 80.00">
-</div>
+                </div>
+            </div>
+        </div>
 
-<!-- Consumo de Combustível -->
-<div class="col-md-4">
-    <label for="consumo_combustivel" class="form-label fw-semibold small">Consumo de Combustível (km/L) <span class="text-danger">*</span></label>
-    <input type="number" step="0.01" class="form-control form-control-sm" id="consumo_combustivel" name="consumo_combustivel" value="{% if veiculo.consumo_combustivel %}{{ veiculo.consumo_combustivel|stringformat:'s' }}{% endif %}" required placeholder="Ex: 8.50">
-</div>
-
-<!-- Largura do Baú -->
-<div class="col-md-3">
-    <label for="largura_bau" class="form-label fw-semibold small">Largura do Baú (m)</label>
-    <input type="number" step="0.01" class="form-control form-control-sm" id="largura_bau" name="largura_bau" value="{% if veiculo.largura_bau %}{{ veiculo.largura_bau|stringformat:'s' }}{% endif %}" placeholder="Ex: 2.40">
-</div>
-
-<!-- Altura do Baú -->
-<div class="col-md-3">
-    <label for="altura_bau" class="form-label fw-semibold small">Altura do Baú (m)</label>
-    <input type="number" step="0.01" class="form-control form-control-sm" id="altura_bau" name="altura_bau" value="{% if veiculo.altura_bau %}{{ veiculo.altura_bau|stringformat:'s' }}{% endif %}" placeholder="Ex: 2.60">
-</div>
-
-<!-- Comprimento do Baú -->
-<div class="col-md-3">
-    <label for="comprimento_bau" class="form-label fw-semibold small">Comprimento do Baú (m)</label>
-    <input type="number" step="0.01" class="form-control form-control-sm" id="comprimento_bau" name="comprimento_bau" value="{% if veiculo.comprimento_bau %}{{ veiculo.comprimento_bau|stringformat:'s' }}{% endif %}" placeholder="Ex: 6.00">
-</div>
-
-<!-- Capacidade Volumétrica -->
-<div class="col-md-3">
-    <label for="capacidade_volumetrica" class="form-label fw-semibold small">Capacidade Volumétrica (m³) <span class="text-danger">*</span></label>
-    <input type="number" step="0.01" class="form-control form-control-sm" id="capacidade_volumetrica" name="capacidade_volumetrica" value="{% if veiculo.capacidade_volumetrica %}{{ veiculo.capacidade_volumetrica|stringformat:'s' }}{% endif %}" required placeholder="Ex: 12.50">
-</div>
-<!-- ===== Fim dos campos numéricos ===== -->
-                    <!-- Especificação Técnica -->
-                    <div class="col-12">
-                        <label for="especificacao_tecnica" class="form-label fw-semibold small">Especificação Técnica</label>
-                        <textarea class="form-control form-control-sm" id="especificacao_tecnica" name="especificacao_tecnica" rows="3" placeholder="Detalhes técnicos adicionais sobre o veículo...">{{ veiculo.especificacao_tecnica|default_if_none:'' }}</textarea>
+        <!-- Documentação -->
+        <div class="form-secao">
+            <div class="cab"><i class="fa-solid fa-file-shield"></i> Documentação e Vencimentos</div>
+            <div class="corpo">
+                <div class="row g-3">
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold">Licenciamento vence em</label>
+                        <input type="date" name="data_licenciamento" class="form-control"
+                               value="{{ dados.data_licenciamento }}">
                     </div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold">Seguro vence em</label>
+                        <input type="date" name="vencimento_seguro" class="form-control"
+                               value="{{ dados.vencimento_seguro }}">
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold">Próxima manutenção</label>
+                        <input type="date" name="proxima_manutencao" class="form-control"
+                               value="{{ dados.proxima_manutencao }}">
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold">Rastreador</label>
+                        <input type="text" name="rastreador" class="form-control" maxlength="50"
+                               value="{{ dados.rastreador }}">
+                    </div>
+                </div>
+            </div>
+        </div>
 
-                    <!-- Ativo -->
-                    <div class="col-12 mt-3">
-                        <div class="form-check">
-                            <input type="checkbox" class="form-check-input" id="ativo" name="ativo" {% if veiculo.ativo %}checked{% endif %}>
-                            <label class="form-check-label small fw-semibold" for="ativo">Veículo Ativo</label>
+        <!-- Operação -->
+        <div class="form-secao">
+            <div class="cab"><i class="fa-solid fa-sliders"></i> Operação</div>
+            <div class="corpo">
+                <div class="row g-3">
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold">Situação</label>
+                        <select name="situacao" class="form-select">
+                            {% for valor, nome in situacoes %}
+                            <option value="{{ valor }}"
+                                {% if dados.situacao == valor %}selected{% endif %}>
+                                {{ nome }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold">Propriedade</label>
+                        <select name="propriedade" class="form-select">
+                            {% for valor, nome in propriedades %}
+                            <option value="{{ valor }}"
+                                {% if dados.propriedade == valor %}selected{% endif %}>
+                                {{ nome }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-6 d-flex align-items-end">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="ativo" id="ativo"
+                                   {% if dados.ativo %}checked{% endif %}>
+                            <label class="form-check-label small fw-semibold" for="ativo">
+                                Veículo ativo (aparece para seleção no romaneio)
+                            </label>
                         </div>
                     </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Especificação técnica</label>
+                        <textarea name="especificacao_tecnica" class="form-control" rows="2">{{ dados.especificacao_tecnica }}</textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Observações</label>
+                        <textarea name="observacoes" class="form-control" rows="2">{{ dados.observacoes }}</textarea>
+                    </div>
                 </div>
-
-                <!-- Botões de Ação -->
-                <div class="form-actions">
-                    <a href="{% url 'lista_veiculos' %}" class="btn btn-outline-secondary fw-semibold px-3">Cancelar</a>
-                    <button type="button" id="btnSalvar" class="btn btn-primary fw-semibold px-3">
-                        <i class="fa-solid fa-floppy-disk me-1"></i> Salvar Alterações
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-    </div>
-</div>
-
-<!-- Modal de Confirmação de Salvamento -->
-<div class="modal fade modal-confirm" id="modalConfirmarSalvar" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" style="color: var(--cv-blue);">
-                    <i class="fa-solid fa-circle-question"></i> Confirmação
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-            </div>
-            <div class="modal-body">
-                <p class="mb-0">Deseja salvar as alterações deste veículo?</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" form="formVeiculo" class="btn btn-sm btn-primary px-3">Sim, Salvar</button>
             </div>
         </div>
-    </div>
-</div>
 
-<!-- Script de Validação e Modal -->
-<script>
-    document.getElementById('btnSalvar').addEventListener('click', function () {
-        const form = document.getElementById('formVeiculo');
-        if (form.checkValidity()) {
-            new bootstrap.Modal(document.getElementById('modalConfirmarSalvar')).show();
-        } else {
-            form.reportValidity();
-        }
-    });
-</script>
+        <div class="d-flex gap-2 mb-5">
+            <button type="submit" class="btn btn-primary">
+                <i class="fa-solid fa-floppy-disk me-1"></i> Salvar veículo
+            </button>
+            <a href="{% if veiculo %}{% url 'detalhe_veiculo' veiculo.pk %}{% else %}{% url 'lista_veiculos' %}{% endif %}"
+               class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+    </form>
+</div>
 {% endblock %}

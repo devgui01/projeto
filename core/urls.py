@@ -36,11 +36,18 @@ from core.views.frete import (
 )
 from core.views.grafico_frete import grafico_custo_frete
 from core.views.op_manual import nova_op_manual, editar_op_manual
+from core.views.fechamento_mes import fechar_mes, baixar_backup
+from core.views.relatorio_mes import relatorio_mes_pdf
+from core.views.cronograma_producao import (
+    cronograma_producao,
+    cronograma_producao_pdf,
+)
 from core.views.ordem_producao import (
     barcode_item,
     barcode_ordem_producao,
     detalhe_obra_op,
     etiqueta_caixilho,
+    etiqueta_esquadria,
     excluir_op,
     importar_op_excel,
     imprimir_barcode_item,
@@ -89,6 +96,14 @@ from core.views.romaneio import (
     novo_romaneio,
 )
 from core.views.acompanhamento_mesa import acompanhamento_mesa
+from core.views.mesas_producao_view import mesas_producao_dados
+from core.views.etiqueta_vidro import (
+    etiqueta_vidro,
+    etiqueta_vidro_marcar,
+    etiqueta_vidro_op,
+    etiqueta_vidro_status,
+    etiqueta_vidro_todos,
+)
 from core.views.rastreio import (
     producao,
     rastreio_producao,
@@ -183,6 +198,9 @@ urlpatterns = [
     path('custo/<int:pk>/editar/', editar_custo, name='editar_custo'),
     # ROTINA DE ORDEM DE PRODUÇÃO (INDÚSTRIA - Faktory)
     path('industria/ordem-producao/', lista_ordem_producao, name='lista_ordem_producao'),
+    path('industria/ordem-producao/fechar-mes/', fechar_mes, name='fechar_mes'),
+    path('industria/ordem-producao/relatorio-mes/', relatorio_mes_pdf, name='relatorio_mes_pdf'),
+    path('industria/ordem-producao/fechar-mes/<int:pk>/baixar/', baixar_backup, name='baixar_backup'),
     path('industria/ordem-producao/importar/', importar_op_excel, name='importar_op_excel'),
     path('industria/ordem-producao/nova-manual/', nova_op_manual, name='nova_op_manual'),
     path('industria/ordem-producao/editar/<int:obra_op_id>/', editar_op_manual, name='editar_op_manual'),
@@ -193,6 +211,7 @@ urlpatterns = [
         path('industria/ordem-producao/item/<int:item_id>/barcode/', barcode_item, name='barcode_item'),
         path('industria/ordem-producao/item/<int:item_id>/barcode/imprimir/', imprimir_barcode_item, name='imprimir_barcode_item'),
     path('industria/ordem-producao/<int:obra_op_id>/etiqueta-caixilho/', etiqueta_caixilho, name='etiqueta_caixilho'),
+    path('industria/etiqueta-esquadria/', etiqueta_esquadria, name='etiqueta_esquadria'),
     # RASTREIO DE PRODUÇÃO (código de barras)
     path('industria/rastreio/', rastreio_producao, name='rastreio_producao'),
     path('industria/rastreio/escanear/', escanear, name='escanear'),
@@ -203,6 +222,12 @@ urlpatterns = [
             path('industria/acompanhamento-mesa/', acompanhamento_mesa, name='acompanhamento_mesa'),
             # TV DISPLAY: Mesas de Produção
             path('industria/mesas-producao/', mesas_producao, name='mesas_producao'),
+            path('industria/mesas-producao/dados/', mesas_producao_dados, name='mesas_producao_dados'),
+    path('industria/etiqueta-vidro/', etiqueta_vidro, name='etiqueta_vidro'),
+    path('industria/etiqueta-vidro/marcar/', etiqueta_vidro_marcar, name='etiqueta_vidro_marcar'),
+    path('industria/etiqueta-vidro/status/', etiqueta_vidro_status, name='etiqueta_vidro_status'),
+    path('industria/etiqueta-vidro/<int:vidro_id>/', etiqueta_vidro_op, name='etiqueta_vidro_op'),
+    path('industria/etiqueta-vidro/op/<int:op_id>/todos/', etiqueta_vidro_todos, name='etiqueta_vidro_todos'),
 
     # VENDA
     path('vendas/', lista_vendas, name='lista_vendas'),
@@ -234,6 +259,12 @@ urlpatterns = [
     # MOVIMENTOS DE ESTOQUE (historico importado do ERP)
     path('industria/estoque/movimentos-historico/', lista_movimentos_hist,
          name='lista_movimentos_hist'),
+
+    # RELATORIOS
+    path('industria/relatorios/cronograma-producao/', cronograma_producao,
+         name='cronograma_producao'),
+    path('industria/relatorios/cronograma-producao/pdf/', cronograma_producao_pdf,
+         name='cronograma_producao_pdf'),
 
     # Custo de Produção
     path('industria/custos/', lista_custos, name='lista_custos'),

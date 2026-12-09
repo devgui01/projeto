@@ -1,0 +1,122 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+    {% include 'core/partials/messages.html' %}
+
+    {% url 'menu_principal' as url_menu %}
+    {% include 'core/partials/page_header.html' with titulo="Etiqueta de Esquadria" subtitulo="Pesquise a OP e imprima a mesma etiqueta 104 x 50,8 mm gerada pelas mesas" voltar_url=url_menu voltar_texto="Voltar ao menu" %}
+
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body py-3">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-lg-4">
+                    <label class="form-label small fw-bold text-uppercase text-muted mb-1">
+                        OP, obra ou tipologia
+                    </label>
+                    <input type="text" name="q" value="{{ q }}" class="form-control form-control-lg"
+                           placeholder="Ex.: 890, 890-PLV07, 26-0038-06" autofocus>
+                </div>
+                <div class="col-lg-4">
+                    <label class="form-label small fw-bold text-uppercase text-muted mb-1">
+                        Cliente
+                    </label>
+                    <select name="cliente" class="form-select form-select-lg">
+                        <option value="">Todos os clientes ({{ clientes|length }})</option>
+                        {% for c in clientes %}
+                        <option value="{{ c }}" {% if c == cliente_sel %}selected{% endif %}>{{ c }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-lg-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-lg flex-fill">
+                        <i class="fa-solid fa-magnifying-glass me-1"></i> Pesquisar
+                    </button>
+                    {% if q %}
+                    <a href="{% url 'etiqueta_esquadria' %}" class="btn btn-outline-secondary btn-lg"
+                       title="Limpar filtros">
+                        <i class="fa-solid fa-eraser"></i>
+                    </a>
+                    {% endif %}
+                </div>
+            </form>
+            <div class="small text-muted mt-2">
+                {{ total }} OP{{ total|pluralize }} encontrada{{ total|pluralize }} · {{ qtd_disponivel }} no total do sistema
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead>
+                    <tr class="small text-uppercase">
+                        <th>OP</th>
+                        <th>Cliente</th>
+                        <th>Obra</th>
+                        <th>Tipologia</th>
+                        <th class="text-center">Medidas</th>
+                        <th class="text-center">Qtd</th>
+                        <th class="text-end">Peso</th>
+                        <th class="text-center">Setor</th>
+                        <th class="text-center">Etiqueta</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in itens %}
+                    <tr>
+                        <td class="fw-bold small">{{ item.op.codigo_formatado }}</td>
+                        <td class="small">{{ item.op.cliente|default:"—"|truncatechars:28 }}</td>
+                        <td class="small text-muted">{{ item.op.obra_nome|default:item.op.obra.codigo|default:"—"|truncatechars:26 }}</td>
+                        <td class="small">{{ item.op.tipologia|default:"—"|truncatechars:30 }}</td>
+                        <td class="text-center small text-nowrap">{{ item.op.largura|default:"—" }} × {{ item.op.altura|default:"—" }}</td>
+                        <td class="text-center small">{{ item.op.quantidade|default:1 }}</td>
+                        <td class="text-end small text-nowrap">{{ item.op.peso|floatformat:2 }} kg</td>
+                        <td class="text-center">
+                            {% if item.status == 'CONCLUIDA' %}
+                            <span class="badge bg-success bg-opacity-10 text-success fw-semibold">EXPEDIÇÃO</span>
+                            {% elif item.status == 'EM_PRODUCAO' %}
+                            <span class="badge bg-warning bg-opacity-10 text-warning fw-semibold">{{ item.setor_nome|upper|default:"EM PRODUÇÃO" }}</span>
+                            {% else %}
+                            <span class="badge bg-secondary bg-opacity-10 text-secondary fw-semibold">SEM RASTREIO</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center text-nowrap">
+                            <a href="{% url 'etiqueta_caixilho' item.op.pk %}" target="_blank"
+                               class="btn btn-sm btn-outline-primary" title="Imprimir 1 etiqueta">
+                                <i class="fa-solid fa-print me-1"></i> 1
+                            </a>
+                            <a href="{% url 'etiqueta_caixilho' item.op.pk %}?qtd_etiquetas={{ item.op.quantidade|default:1 }}" target="_blank"
+                               class="btn btn-sm btn-primary" title="Imprimir {{ item.op.quantidade|default:1 }} etiquetas (qtd da OP)">
+                                <i class="fa-solid fa-print me-1"></i> {{ item.op.quantidade|default:1 }}
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted small py-4">
+                            {% if q %}Nenhuma OP encontrada para "{{ q }}".{% else %}Digite a OP, cliente ou obra para pesquisar.{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if page_obj.has_other_pages %}
+        <div class="card-footer bg-transparent d-flex justify-content-between align-items-center">
+            <span class="small text-muted">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+            <div class="d-flex gap-1">
+                {% if page_obj.has_previous %}
+                <a class="btn btn-sm btn-outline-secondary" href="?q={{ q|urlencode }}&cliente={{ cliente_sel|urlencode }}&pagina={{ page_obj.previous_page_number }}">Anterior</a>
+                {% endif %}
+                {% if page_obj.has_next %}
+                <a class="btn btn-sm btn-outline-secondary" href="?q={{ q|urlencode }}&cliente={{ cliente_sel|urlencode }}&pagina={{ page_obj.next_page_number }}">Próxima</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

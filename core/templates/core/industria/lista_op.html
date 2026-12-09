@@ -57,6 +57,15 @@
                             <span class="badge bg-secondary bg-opacity-10 text-secondary fw-semibold ms-2">Peso total: {{ total_peso|peso_kg }}</span>
                         </h5>
 
+            <div class="d-flex align-items-center gap-2">
+            {% if request.user.is_superuser %}
+            <a href="{% url 'fechar_mes' %}"
+               class="btn btn-sm btn-outline-danger fw-semibold d-flex align-items-center gap-1 px-3 py-1.5 text-nowrap"
+               style="font-size: .85rem;"
+               title="Fechar o mês: gera o backup e limpa a produção do período">
+                <i class="fa-solid fa-calendar-check"></i> Fechar Mês
+            </a>
+            {% endif %}
             <div class="dropdown">
                 <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-flex align-items-center gap-1 px-3 py-1.5 text-nowrap fw-semibold" type="button" id="dropdownOrdenacao" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 0.85rem;">
                     <i class="fas fa-sort me-1"></i> Ordenar
@@ -75,6 +84,7 @@
                     <li><a class="dropdown-item {% if ordenacao_atual == 'obra_desc' %}active{% endif %}" href="?{% if querystring %}{{ querystring }}&{% endif %}ordenar=obra_desc"><i class="fas fa-building me-2"></i> Obra (Z-A)</a></li>
                 </ul>
             </div>
+            </div><!-- /wrapper ações -->
         </div>
 
         <div class="card-body list-card-body">
@@ -202,7 +212,7 @@
                                                                                                                                                                                         {% if not op.rastreio_setor %}
                                                                                                                                                                                         <a href="{% url 'editar_op_manual' op.obra_op_id %}" class="btn-row btn-row-edit" title="Editar" onclick="event.stopPropagation();"><i class="fa-solid fa-pen"></i></a>
                                                                                                                                                                                         {% else %}
-                                                                                                                                                                                        <a href="{% url 'editar_op_manual' op.obra_op_id %}" class="btn-row btn-row-edit disabled" title="Não é possível editar: OP em {{ op.rastreio_status_label|lower }} ({{ op.rastreio_setor_nome }})" onclick="event.stopPropagation();" style="opacity: 0.5; pointer-events: none;"><i class="fa-solid fa-pen"></i></a>
+                                                                                                                                                                                        <a href="{% url 'editar_op_manual' op.obra_op_id %}" class="btn-row btn-row-edit" title="Editar somente vidros (OP em {{ op.rastreio_status_label|lower }}: {{ op.rastreio_setor_nome }})" onclick="event.stopPropagation();"><i class="fa-solid fa-pen"></i></a>
                                                                                                                                                                                         {% endif %}
                                                                                                                                                                                         <a href="{% url 'imprimir_barcode_ordem_producao' op.obra_op_id %}" target="_blank" class="btn-row btn-row-extra" title="Imprimir QR Code" onclick="event.stopPropagation();"><i class="fa-solid fa-qrcode"></i></a>
                                                                                                                                                                                                                                                 <a href="{% url 'etiqueta_caixilho' op.obra_op_id %}" target="_blank" class="btn-row btn-row-extra" title="Etiqueta de Caixilho (ESTIQUETAS CN)" onclick="event.stopPropagation();"><i class="fa-solid fa-tag"></i></a>

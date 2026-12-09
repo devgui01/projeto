@@ -70,3 +70,10 @@ deploy_*.ps1
 # Backups de dados (retrato do banco antes de importar; nao e codigo)
 _backup_dados/
 _backup_*/
+
+# Copias baixadas do servidor para comparacao
+_srv/
+
+# Backups locais de template/CSS
+*.pre_*
+*.bak_*

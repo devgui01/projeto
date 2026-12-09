@@ -2,85 +2,162 @@
 {% load static %}
 
 {% block content %}
-<div class="container-fluid px-4 py-3">
-    <div class="form-page">
-        {% include 'core/partials/messages.html' %}
+<style>
+    .ficha-hero {
+        background: linear-gradient(135deg, #0b3882, #082a5e);
+        color: #fff; border-radius: var(--cv-radius); padding: 1.1rem 1.25rem;
+        display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+        flex-wrap: wrap; box-shadow: var(--cv-shadow);
+    }
+    .ficha-hero .placa { font-size: 1.9rem; font-weight: 900; letter-spacing: 2px; font-family: monospace; }
+    .ficha-hero .modelo { font-size: .82rem; opacity: .9; }
+    .ficha-hero .sit { background: rgba(255,255,255,.16); color: #fff; }
+    .ficha-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin: 1rem 0; }
+    @media (max-width: 800px) { .ficha-kpis { grid-template-columns: repeat(2, 1fr); } }
+    .ficha-kpi {
+        background: var(--cv-surface); border: 1px solid var(--cv-line);
+        border-radius: var(--cv-radius); padding: .75rem; text-align: center;
+    }
+    .ficha-kpi .v { font-size: 1.4rem; font-weight: 800; color: var(--cv-blue); line-height: 1.1; }
+    .ficha-kpi .l { font-size: .62rem; text-transform: uppercase; letter-spacing: .5px; color: var(--cv-text-muted); font-weight: 700; }
+    .ficha-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem 1.5rem; }
+    .ficha-linha { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--cv-line); padding: .35rem 0; font-size: .82rem; }
+    .ficha-linha .k { color: var(--cv-text-muted); }
+    .ficha-linha .v { font-weight: 700; }
+    .alerta { display: flex; align-items: center; gap: .5rem; padding: .5rem .7rem; border-radius: 6px; font-size: .8rem; font-weight: 600; margin-bottom: .4rem; }
+    .alerta.vencido { background: #fee2e2; color: #b91c1c; }
+    .alerta.proximo { background: #fef3c7; color: #92400e; }
+</style>
 
-        {% url 'lista_veiculos' as url_lista %}
-        {% include 'core/partials/page_header.html' with titulo="Detalhes do Veículo" subtitulo="Visualização das informações e especificações da frota." voltar_url=url_lista voltar_texto="Voltar à Lista" %}
+<div class="container-fluid py-4">
+    {% include 'core/partials/messages.html' %}
 
-        <div class="card form-card">
-            <div class="card-header">
-                <i class="fa-solid fa-truck text-primary"></i> Informações do Veículo
+    <div class="ficha-hero mb-3">
+        <div>
+            <div class="placa">{{ veiculo.placa }}</div>
+            <div class="modelo">{{ veiculo.marca_modelo|default:"—" }}
+                {% if veiculo.ano_fabricacao %} · {{ veiculo.ano_fabricacao }}{% endif %}
+                {% if veiculo.cor %} · {{ veiculo.cor }}{% endif %}
             </div>
-            <div class="card-body">
-            <div class="detail-grid">
-                <div class="detail-item">
-                    <span class="detail-label">Placa</span>
-                    <span class="detail-value">{{ veiculo.placa }}</span>
-                </div>
-                <div class="detail-item">
-                    <span class="detail-label">Chassi</span>
-                    <span class="detail-value">{{ veiculo.chassi|default:"-" }}</span>
-                </div>
-                <div class="detail-item">
-                    <span class="detail-label">Marca / Modelo</span>
-                    <span class="detail-value">{{ veiculo.marca_modelo }}</span>
-                </div>
-                <div class="detail-item">
-                    <span class="detail-label">Ano de Fabricação</span>
-                    <span class="detail-value">{{ veiculo.ano_fabricacao|default:"-" }}</span>
-                </div>
-                <div class="detail-item">
-                    <span class="detail-label">Cor</span>
-                    <span class="detail-value">{{ veiculo.cor|default:"-" }}</span>
-                </div>
-                <div class="detail-item">
-                    <span class="detail-label">Tipo de Combustível</span>
-                    <span class="detail-value">{{ veiculo.tipo_combustivel|default:"-" }}</span>
-                </div>
-                <div class="detail-item">
-                    <span class="detail-label">Comprimento do Baú (m)</span>
-                    <span class="detail-value">{{ veiculo.comprimento_bau|default:"-" }}</span>
-                </div>
-                <div class="detail-item">
-                    <span class="detail-label">Largura do Baú (m)</span>
-                    <span class="detail-value">{{ veiculo.largura_bau|default:"-" }}</span>
-                </div>
-                <div class="detail-item">
-                    <span class="detail-label">Altura do Baú (m)</span>
-                    <span class="detail-value">{{ veiculo.altura_bau|default:"-" }}</span>
-                </div>
-                <div class="detail-item">
-                    <span class="detail-label">Capacidade Volumétrica (m³)</span>
-                    <span class="detail-value">{{ veiculo.capacidade_volumetrica|default:"-" }}</span>
-                </div>
-                <div class="detail-item">
-                    <span class="detail-label">Consumo de Combustível (km/L)</span>
-                    <span class="detail-value">{{ veiculo.consumo_combustivel|default:"-" }}</span>
-                </div>
-                <div class="detail-item">
-                    <span class="detail-label">Status</span>
-                    <span class="detail-value">
-                        {% if veiculo.ativo %}
-                            <span class="badge bg-success">Ativo</span>
-                        {% else %}
-                            <span class="badge bg-secondary">Inativo</span>
-                        {% endif %}
-                    </span>
-                </div>
-                <div class="detail-item detail-full">
-                    <span class="detail-label">Especificação Técnica</span>
-                    <span class="detail-value">{{ veiculo.especificacao_tecnica|default:"Não informada" }}</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="sit {{ classe_situacao }}">{{ veiculo.get_situacao_display }}</span>
+            {% if not veiculo.ativo %}<span class="sit sit-inativa">inativo</span>{% endif %}
+            <a href="{% url 'editar_veiculo' veiculo.pk %}" class="btn btn-light btn-sm fw-bold">
+                <i class="fa-solid fa-pen me-1"></i> Editar
+            </a>
+            <a href="{% url 'lista_veiculos' %}" class="btn btn-outline-light btn-sm">
+                <i class="fa-solid fa-arrow-left me-1"></i> Voltar
+            </a>
+        </div>
+    </div>
+
+    {% if alertas %}
+    <div class="mb-3">
+        {% for a in alertas %}
+        <div class="alerta {{ a.nivel }}">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            {{ a.rotulo }} {% if a.nivel == 'vencido' %}venceu em{% else %}vence em{% endif %}
+            {{ a.data|date:"d/m/Y" }}
+            {% if a.dias < 0 %}({{ a.dias|cut:'-' }} dias atrás){% else %}({{ a.dias }} dias){% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="ficha-kpis">
+        <div class="ficha-kpi"><div class="v">{{ viagens }}</div><div class="l">Viagens</div></div>
+        <div class="ficha-kpi"><div class="v">{{ peso_transportado|floatformat:0 }}</div><div class="l">kg transportados</div></div>
+        <div class="ficha-kpi"><div class="v">{{ veiculo.capacidade_volumetrica|floatformat:1|default:"—" }}</div><div class="l">m³ de baú</div></div>
+        <div class="ficha-kpi"><div class="v">{{ veiculo.capacidade_kg|floatformat:0|default:"—" }}</div><div class="l">kg de carga útil</div></div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h6 class="fw-bold text-uppercase small text-muted mb-3">Identificação</h6>
+                    <div class="ficha-grid">
+                        <div class="ficha-linha"><span class="k">Placa</span><span class="v">{{ veiculo.placa }}</span></div>
+                        <div class="ficha-linha"><span class="k">Chassi</span><span class="v">{{ veiculo.chassi|default:"—" }}</span></div>
+                        <div class="ficha-linha"><span class="k">RENAVAM</span><span class="v">{{ veiculo.renavam|default:"—" }}</span></div>
+                        <div class="ficha-linha"><span class="k">UF</span><span class="v">{{ veiculo.uf|default:"—" }}</span></div>
+                        <div class="ficha-linha"><span class="k">Marca/Modelo</span><span class="v">{{ veiculo.marca_modelo|default:"—" }}</span></div>
+                        <div class="ficha-linha"><span class="k">Ano</span><span class="v">{{ veiculo.ano_fabricacao|default:"—" }}</span></div>
+                        <div class="ficha-linha"><span class="k">Cor</span><span class="v">{{ veiculo.cor|default:"—" }}</span></div>
+                        <div class="ficha-linha"><span class="k">Combustível</span><span class="v">{{ veiculo.tipo_combustivel|default:"—" }}</span></div>
+                        <div class="ficha-linha"><span class="k">Carroceria</span><span class="v">{{ veiculo.get_tipo_carroceria_display|default:"—" }}</span></div>
+                        <div class="ficha-linha"><span class="k">Propriedade</span><span class="v">{{ veiculo.get_propriedade_display }}</span></div>
+                        <div class="ficha-linha"><span class="k">Rastreador</span><span class="v">{{ veiculo.rastreador|default:"—" }}</span></div>
+                        <div class="ficha-linha"><span class="k">KM atual</span><span class="v">{{ veiculo.km_atual|default:"—" }}{% if veiculo.km_atual %} km{% endif %}</span></div>
+                    </div>
                 </div>
             </div>
+        </div>
 
-            <!-- Rodapé apenas com Informações de Cadastro -->
-            <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top text-muted small">
-                <span>Cadastrado em: {{ veiculo.data_cadastro|default:"-" }} {% if veiculo.usuario_responsavel %}por <strong>{{ veiculo.usuario_responsavel.username }}</strong>{% endif %}</span>
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h6 class="fw-bold text-uppercase small text-muted mb-3">Documentação e manutenção</h6>
+                    <div class="ficha-grid">
+                        <div class="ficha-linha"><span class="k">Licenciamento</span><span class="v">{{ veiculo.data_licenciamento|date:"d/m/Y"|default:"—" }}</span></div>
+                        <div class="ficha-linha"><span class="k">Seguro</span><span class="v">{{ veiculo.vencimento_seguro|date:"d/m/Y"|default:"—" }}</span></div>
+                        <div class="ficha-linha"><span class="k">Próx. manutenção</span><span class="v">{{ veiculo.proxima_manutencao|date:"d/m/Y"|default:"—" }}</span></div>
+                        <div class="ficha-linha"><span class="k">Tanque</span><span class="v">{{ veiculo.litros_tanque|default:"—" }}{% if veiculo.litros_tanque %} L{% endif %}</span></div>
+                        <div class="ficha-linha"><span class="k">Consumo</span><span class="v">{{ veiculo.consumo_combustivel|default:"—" }}{% if veiculo.consumo_combustivel %} km/L{% endif %}</span></div>
+                        <div class="ficha-linha"><span class="k">Medidas do baú</span><span class="v">{{ veiculo.comprimento_bau|default:"—" }} x {{ veiculo.largura_bau|default:"—" }} x {{ veiculo.altura_bau|default:"—" }} m</span></div>
+                    </div>
+                    {% if veiculo.especificacao_tecnica %}
+                    <div class="mt-3 small">
+                        <span class="text-muted fw-semibold d-block mb-1">Especificação técnica</span>
+                        {{ veiculo.especificacao_tecnica|linebreaksbr }}
+                    </div>
+                    {% endif %}
+                    {% if veiculo.observacoes %}
+                    <div class="mt-3 small">
+                        <span class="text-muted fw-semibold d-block mb-1">Observações</span>
+                        {{ veiculo.observacoes|linebreaksbr }}
+                    </div>
+                    {% endif %}
+                </div>
             </div>
         </div>
     </div>
+
+    <div class="card shadow-sm border-0 mt-3">
+        <div class="card-header bg-transparent">
+            <h6 class="fw-bold text-uppercase small text-muted mb-0">
+                <i class="fa-solid fa-route me-1"></i> Últimos romaneios deste veículo
+            </h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead>
+                    <tr class="small text-uppercase">
+                        <th>Romaneio</th>
+                        <th>Obra</th>
+                        <th>Motorista</th>
+                        <th class="text-center">Status</th>
+                        <th class="text-end">Peso</th>
+                        <th class="text-center">Saída</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in romaneios %}
+                    <tr>
+                        <td><a href="{% url 'detalhe_romaneio' r.pk %}">{{ r.numero }}</a></td>
+                        <td class="small">{{ r.obra.codigo }}</td>
+                        <td class="small">{{ r.motorista|default:"—" }}</td>
+                        <td class="text-center"><span class="badge-status {{ r.status_classe }}">{{ r.status_nome }}</span></td>
+                        <td class="text-end small">{{ r.peso_total|floatformat:2 }} kg</td>
+                        <td class="text-center small">{{ r.data_saida|date:"d/m/Y"|default:"—" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-3 small">Ainda não saiu em nenhuma viagem.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endblock %}

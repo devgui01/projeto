@@ -2,133 +2,229 @@
 {% load static %}
 
 {% block content %}
-<div class="container-fluid px-4 py-3 d-flex flex-column" style="height: calc(100vh - 56px); overflow: visible;">
+<style>
+    .frota-kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: .6rem; margin-bottom: 1rem; }
+    @media (max-width: 1200px) { .frota-kpis { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 700px)  { .frota-kpis { grid-template-columns: repeat(2, 1fr); } }
+    .frota-kpi {
+        background: var(--cv-surface); border: 1px solid var(--cv-line);
+        border-left: 4px solid var(--cv-blue); border-radius: var(--cv-radius);
+        padding: .7rem .85rem; box-shadow: var(--cv-shadow-sm);
+    }
+    .frota-kpi .lbl { font-size: .62rem; letter-spacing: .5px; text-transform: uppercase; color: var(--cv-text-muted); font-weight: 700; }
+    .frota-kpi .val { font-size: 1.35rem; font-weight: 800; line-height: 1.15; color: var(--cv-text); }
+    .frota-kpi .sub { font-size: .65rem; color: var(--cv-text-muted); }
+    .frota-kpi.ok      { border-left-color: #16a34a; }
+    .frota-kpi.viagem  { border-left-color: #0b3882; }
+    .frota-kpi.atencao { border-left-color: #d97706; }
+    .frota-kpi.perigo  { border-left-color: #dc2626; }
 
+    .placa-chip {
+        display: inline-block; padding: .12rem .45rem; border-radius: 4px;
+        background: #0b3882; color: #fff; font-weight: 800; font-size: .78rem;
+        letter-spacing: .6px; font-family: monospace;
+    }
+    .sit { display: inline-flex; align-items: center; gap: .3rem; font-size: .72rem; font-weight: 700; padding: .18rem .5rem; border-radius: 20px; }
+    .sit-ok      { background: #dcfce7; color: #15803d; }
+    .sit-viagem  { background: #dbeafe; color: #1d4ed8; }
+    .sit-manutencao { background: #fef3c7; color: #b45309; }
+    .sit-inativa { background: #f3f4f6; color: #6b7280; }
+    .venc-alerta { font-size: .68rem; font-weight: 700; color: #b45309; }
+    .venc-ok { font-size: .68rem; color: var(--cv-text-muted); }
+    .acoes-cell { white-space: nowrap; }
+    .acoes-cell a, .acoes-cell button {
+        border: 1px solid var(--cv-line); background: var(--cv-surface);
+        border-radius: 6px; padding: .22rem .45rem; color: var(--cv-text); cursor: pointer;
+    }
+    .acoes-cell a:hover, .acoes-cell button:hover { border-color: var(--cv-blue); color: var(--cv-blue); }
+</style>
+
+<div class="container-fluid py-4">
     {% include 'core/partials/messages.html' %}
 
     {% url 'cadastrar_veiculo' as url_novo %}
-    {% url 'menu_principal' as url_inicio %}
-    {% include 'core/partials/page_header.html' with titulo="Cadastro de Veículos" subtitulo="Gerencie a frota de veículos, placas, chassi e especificações." acao_url=url_novo acao_texto="Novo Veículo" acao_icone="fa-plus" voltar_url=url_inicio %}
+    {% include 'core/partials/page_header.html' with titulo="Frota de Veículos" subtitulo="Cadastro, capacidade, documentação e disponibilidade dos veículos da entrega." acao_url=url_novo acao_texto="Novo Veículo" acao_icone="fa-plus" %}
 
-    <!-- Tabela de Veículos com a Barra de Busca e Menu de Ordenação Integrados -->
-    <!-- Filtros -->
-    <div class="filtros-bar">
-        <form method="GET" action="" class="filtros-bar-form">
-            {% if request.GET.ordenar %}
-                <input type="hidden" name="ordenar" value="{{ request.GET.ordenar }}">
-            {% endif %}
-            <div class="filtros-search">
-                <i class="fa-solid fa-magnifying-glass"></i>
-                <input type="text" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Buscar por placa, modelo...">
-            </div>
-            <button type="submit" class="btn btn-primary">
-                <i class="fa-solid fa-magnifying-glass"></i> Localizar
-            </button>
-            <a href="{% url 'lista_veiculos' %}" class="btn btn-limpar">
-                <i class="fa-solid fa-rotate-left"></i> Limpar
-            </a>
-        </form>
+    <!-- KPIs -->
+    <div class="frota-kpis">
+        <div class="frota-kpi">
+            <div class="lbl">Frota</div>
+            <div class="val">{{ kpis.total }}</div>
+            <div class="sub">veículos cadastrados</div>
+        </div>
+        <div class="frota-kpi ok">
+            <div class="lbl">Disponíveis</div>
+            <div class="val">{{ kpis.disponiveis }}</div>
+            <div class="sub">prontos para carga</div>
+        </div>
+        <div class="frota-kpi viagem">
+            <div class="lbl">Em viagem</div>
+            <div class="val">{{ kpis.em_viagem }}</div>
+            <div class="sub">na rua agora</div>
+        </div>
+        <div class="frota-kpi atencao">
+            <div class="lbl">Em manutenção</div>
+            <div class="val">{{ kpis.manutencao }}</div>
+            <div class="sub">parados na oficina</div>
+        </div>
+        <div class="frota-kpi">
+            <div class="lbl">Capacidade</div>
+            <div class="val">{{ kpis.capacidade_m3|floatformat:0 }} m³</div>
+            <div class="sub">{{ kpis.capacidade_kg|floatformat:0 }} kg de carga</div>
+        </div>
+        <div class="frota-kpi {% if kpis.vencendo %}perigo{% else %}ok{% endif %}">
+            <div class="lbl">Vencendo</div>
+            <div class="val">{{ kpis.vencendo }}</div>
+            <div class="sub">licenciamento / seguro / manutenção</div>
+        </div>
     </div>
 
-    <div class="card shadow-lg list-card">
-        <div class="card-header list-card-header">
-            <h5 class="list-card-title"><i class="fa-solid fa-list me-2 text-primary"></i> Veículos Cadastrados</h5>
-
-            <div class="dropdown">
-                <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-flex align-items-center gap-1 px-3 py-1.5 text-nowrap fw-semibold" type="button" id="dropdownOrdenacao" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 0.85rem;">
-                    <i class="fas fa-sort me-1"></i> Ordenar
-                </button>
-                <ul class="dropdown-menu dropdown-menu-dark shadow py-2" aria-labelledby="dropdownOrdenacao" style="width: 230px;">
-                    <li><h6 class="dropdown-header text-muted fs-7 fw-bold">ORDENAR POR</h6></li>
-                    <li><a class="dropdown-item {% if request.GET.ordenar == 'recentes' %}active{% endif %}" href="?{% if request.GET.q %}q={{ request.GET.q }}&{% endif %}ordenar=recentes"><i class="fas fa-history me-2"></i> Mais Recentes</a></li>
-                    <li><a class="dropdown-item {% if request.GET.ordenar == 'antigos' %}active{% endif %}" href="?{% if request.GET.q %}q={{ request.GET.q }}&{% endif %}ordenar=antigos"><i class="fas fa-clock me-2"></i> Mais Antigos</a></li>
-                    <li><hr class="dropdown-divider"></li>
-                    <li><a class="dropdown-item {% if request.GET.ordenar == 'modelo_asc' %}active{% endif %}" href="?{% if request.GET.q %}q={{ request.GET.q }}&{% endif %}ordenar=modelo_asc"><i class="fas fa-sort-alpha-down me-2"></i> Modelo (A-Z)</a></li>
-                    <li><a class="dropdown-item {% if request.GET.ordenar == 'modelo_desc' %}active{% endif %}" href="?{% if request.GET.q %}q={{ request.GET.q }}&{% endif %}ordenar=modelo_desc"><i class="fas fa-sort-alpha-up me-2"></i> Modelo (Z-A)</a></li>
-                    <li><hr class="dropdown-divider"></li>
-                    <li><a class="dropdown-item {% if request.GET.ordenar == 'id_asc' %}active{% endif %}" href="?{% if request.GET.q %}q={{ request.GET.q }}&{% endif %}ordenar=id_asc"><i class="fas fa-hashtag me-2"></i> Código (Crescente)</a></li>
-                    <li><a class="dropdown-item {% if request.GET.ordenar == 'id_desc' %}active{% endif %}" href="?{% if request.GET.q %}q={{ request.GET.q }}&{% endif %}ordenar=id_desc"><i class="fas fa-hashtag me-2"></i> Código (Decrescente)</a></li>
-                </ul>
-            </div>
-        </div>
-
-        <div class="card-body list-card-body">
-            <div class="table-responsive flex-grow-1" style="overflow-y: auto;">
-                
-{% include 'core/partials/tabela_largura.html' %}
-<table data-tabela-auto class="table table-hover align-middle mb-0 tabela-redimensionavel" id="tabelaVeiculos">
-                    <colgroup>
-                        <col style="width: 120px;">
-                        <col style="width: 220px;">
-                        <col style="width: 90px;">
-                        <col style="width: 140px;">
-                        <col style="width: 160px;">
-                        <col style="width: 140px;">
-                        <col style="width: 140px;">
-                        <col style="width: 150px;">
-                    </colgroup>
-                    <thead class="table-light sticky-top">
-                        <tr>
-                            <th class="ps-3 py-2">Placa<span class="col-resizer" title="Arraste para redimensionar"></span></th>
-                            <th class="py-2">Marca / Modelo<span class="col-resizer" title="Arraste para redimensionar"></span></th>
-                            <th class="py-2">Ano<span class="col-resizer" title="Arraste para redimensionar"></span></th>
-                            <th class="py-2">Combustível<span class="col-resizer" title="Arraste para redimensionar"></span></th>
-                            <th class="py-2">Cap. Volumétrica<span class="col-resizer" title="Arraste para redimensionar"></span></th>
-                            <th class="py-2">Consumo<span class="col-resizer" title="Arraste para redimensionar"></span></th>
-                            <th class="py-2">Usuário<span class="col-resizer" title="Arraste para redimensionar"></span></th>
-                            <th class="py-2 text-end pe-3">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for veiculo in veiculos %}
-                        <tr>
-                            <td class="ps-3 fw-bold">{{ veiculo.placa }}</td>
-                            <td>{{ veiculo.marca_modelo }}</td>
-                            <td><span class="text-muted">{{ veiculo.ano_fabricacao }}</span></td>
-                            <td><span class="text-muted">{{ veiculo.tipo_combustivel|default:"-" }}</span></td>
-                            <td><span class="text-muted">{% if veiculo.capacidade_volumetrica %}{{ veiculo.capacidade_volumetrica }} m³{% else %}-{% endif %}</span></td>
-                            <td><span class="text-muted">{% if veiculo.consumo_combustivel %}{{ veiculo.consumo_combustivel }} km/L{% else %}-{% endif %}</span></td>
-                            
-                            <!-- Usuário padronizado idêntico ao restante do sistema -->
-                            <td>
-                                {% if veiculo.usuario_responsavel %}
-                                    <span class="badge bg-primary bg-opacity-10 text-primary fw-semibold px-2 py-1 text-truncate" style="max-width: 100px;" title="{{ veiculo.usuario_responsavel.username }}">
-                                        <i class="fa-solid fa-user me-1"></i> {{ veiculo.usuario_responsavel.username }}
-                                    </span>
-                                {% else %}
-                                    <span class="text-muted small">Não registrado</span>
-                                {% endif %}
-                            </td>
-                            
-                            <td class="text-end pe-3">
-                                <div class="d-flex justify-content-end gap-1">
-                                    <a href="{% url 'detalhe_veiculo' veiculo.id %}" class="btn-row btn-row-view" title="Visualizar"><i class="fa-solid fa-eye"></i></a>
-                                    <a href="{% url 'editar_veiculo' veiculo.id %}" class="btn-row btn-row-edit" title="Alterar"><i class="fa-solid fa-pen-to-square"></i></a>
-                                    <button type="button" class="btn-row btn-row-delete" title="Excluir" data-bs-toggle="modal" data-bs-target="#modalExcluir{{ veiculo.id }}"><i class="fa-solid fa-trash-can"></i></button>
-                                </div>
-                            </td>
-                        </tr>
-
-                        {% url 'excluir_veiculo' veiculo.id as url_excluir %}
-                        {% with pk_str=veiculo.id|stringformat:"s" %}
-                            {% include 'core/partials/modal_confirm.html' with modal_id="modalExcluir"|add:pk_str titulo="Confirmar Exclusão" mensagem="Tem certeza que deseja excluir este veículo? Esta ação não poderá ser desfeita." form_action=url_excluir %}
-                        {% endwith %}
-                        {% empty %}
-                        <tr>
-                            <td colspan="8" class="p-0">
-                                {% url 'cadastrar_veiculo' as url_novo %}
-                                {% url 'lista_veiculos' as url_lista %}
-                                {% include 'core/partials/empty_state.html' with icone="fa-truck" busca=query titulo_vazio="Nenhum veículo cadastrado" texto_vazio="Cadastre o primeiro veículo da frota para começar." acao_url=url_novo acao_texto="Novo Veículo" limpar_url=url_lista %}
-                            </td>
-                        </tr>
+    <!-- Filtros -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body py-2">
+            <form method="GET" class="row g-2 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Buscar</label>
+                    <input type="text" name="q" value="{{ query }}" class="form-control form-control-sm"
+                           placeholder="placa, modelo, chassi, renavam...">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold mb-1">Situação</label>
+                    <select name="situacao" class="form-select form-select-sm">
+                        <option value="">Todas</option>
+                        {% for valor, nome in situacoes %}
+                        <option value="{{ valor }}" {% if situacao_filtro == valor %}selected{% endif %}>{{ nome }}</option>
                         {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% include 'core/partials/paginacao.html' with page_obj=page_obj querystring=querystring %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold mb-1">Carroceria</label>
+                    <select name="tipo" class="form-select form-select-sm">
+                        <option value="">Todas</option>
+                        {% for valor, nome in carrocerias %}
+                        <option value="{{ valor }}" {% if tipo_filtro == valor %}selected{% endif %}>{{ nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold mb-1">Ordenar</label>
+                    <select name="ordenar" class="form-select form-select-sm">
+                        <option value="">Mais recentes</option>
+                        <option value="placa_asc" {% if ordenacao_atual == 'placa_asc' %}selected{% endif %}>Placa (A-Z)</option>
+                        <option value="modelo_asc" {% if ordenacao_atual == 'modelo_asc' %}selected{% endif %}>Modelo (A-Z)</option>
+                        <option value="km_desc" {% if ordenacao_atual == 'km_desc' %}selected{% endif %}>Maior KM</option>
+                        <option value="capacidade_desc" {% if ordenacao_atual == 'capacidade_desc' %}selected{% endif %}>Maior capacidade</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-2 d-flex gap-2">
+                    <button class="btn btn-primary btn-sm w-100" type="submit">
+                        <i class="fa-solid fa-filter me-1"></i> Filtrar
+                    </button>
+                    <a href="{% url 'lista_veiculos' %}" class="btn btn-outline-secondary btn-sm" title="Limpar">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </a>
+                </div>
+            </form>
         </div>
+    </div>
+
+    <!-- Tabela -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold text-uppercase small text-muted mb-0">
+                <i class="fa-solid fa-truck-fast me-1"></i> Veículos ({{ page_obj.paginator.count }})
+            </h6>
+            <span class="small text-muted">
+                Situação controla o que aparece para seleção no romaneio.
+            </span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr class="small text-uppercase">
+                        <th>Placa</th>
+                        <th>Modelo</th>
+                        <th class="text-center">Ano</th>
+                        <th>Carroceria</th>
+                        <th class="text-end">Capacidade</th>
+                        <th class="text-end">KM</th>
+                        <th class="text-center">Situação</th>
+                        <th class="text-center">Vencimentos</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in veiculos %}
+                    <tr>
+                        <td><span class="placa-chip">{{ v.placa }}</span></td>
+                        <td>
+                            <div class="fw-semibold">{{ v.marca_modelo|default:"—" }}</div>
+                            <div class="small text-muted">
+                                {{ v.cor|default:"" }}{% if v.uf %} · {{ v.uf }}{% endif %}
+                            </div>
+                        </td>
+                        <td class="text-center">{{ v.ano_fabricacao|default:"—" }}</td>
+                        <td class="small">{{ v.get_tipo_carroceria_display|default:"—" }}</td>
+                        <td class="text-end small">
+                            {% if v.capacidade_volumetrica %}{{ v.capacidade_volumetrica|floatformat:1 }} m³{% else %}—{% endif %}
+                            {% if v.capacidade_kg %}<div class="text-muted">{{ v.capacidade_kg|floatformat:0 }} kg</div>{% endif %}
+                        </td>
+                        <td class="text-end small">{{ v.km_atual|default:"—" }}{% if v.km_atual %} km{% endif %}</td>
+                        <td class="text-center">
+                            <span class="sit {{ v.classe_situacao }}">{{ v.get_situacao_display }}</span>
+                            {% if not v.ativo %}<div class="small text-muted mt-1">inativo</div>{% endif %}
+                        </td>
+                        <td class="text-center">
+                            {% if v.tem_alerta %}
+                                <span class="venc-alerta"><i class="fa-solid fa-triangle-exclamation me-1"></i>atenção</span>
+                            {% else %}
+                                <span class="venc-ok">ok</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end acoes-cell">
+                            <a href="{% url 'detalhe_veiculo' v.pk %}" title="Ficha do veículo"><i class="fa-solid fa-eye"></i></a>
+                            <a href="{% url 'editar_veiculo' v.pk %}" title="Editar"><i class="fa-solid fa-pen"></i></a>
+                            <form method="post" action="{% url 'excluir_veiculo' v.pk %}" class="d-inline"
+                                  onsubmit="return confirm('Excluir o veículo {{ v.placa }}?');">
+                                {% csrf_token %}
+                                <button type="submit" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center py-4 text-muted">
+                            <i class="fa-solid fa-truck fa-2x d-block mb-2 opacity-25"></i>
+                            Nenhum veículo cadastrado. Clique em <strong>Novo Veículo</strong>.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <div class="card-footer bg-transparent d-flex justify-content-between align-items-center small">
+            <span class="text-muted">
+                Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}
+            </span>
+            <div class="d-flex gap-1">
+                {% if page_obj.has_previous %}
+                <a class="btn btn-sm btn-outline-secondary" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}">&laquo;</a>
+                {% endif %}
+                {% for num in page_obj.paginator.page_range %}
+                    {% if num == page_obj.number %}
+                    <span class="btn btn-sm btn-primary">{{ num }}</span>
+                    {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                    <a class="btn btn-sm btn-outline-secondary" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ num }}">{{ num }}</a>
+                    {% endif %}
+                {% endfor %}
+                {% if page_obj.has_next %}
+                <a class="btn btn-sm btn-outline-secondary" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}">&raquo;</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
     </div>
 </div>
-
-{% include 'core/partials/tabela_redimensionavel.html' with tabela_id="tabelaVeiculos" storage_key="casanova_veiculos_larguras" %}
 {% endblock %}

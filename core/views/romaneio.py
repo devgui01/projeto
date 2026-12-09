@@ -8,6 +8,7 @@ Regra que o sistema garante (e a planilha nao garantia):
     ela nao aparece na lista de disponiveis — assim a carga nao sai incompleta.
 """
 import logging
+from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -29,6 +30,75 @@ MSG_MIGRATION = (
 )
 
 SETOR_EXPEDICAO = 'expedicao'
+
+
+def _op_id_do_qr(codigo):
+    """Extrai o ID da OP do QR da etiqueta.
+
+    Aceita o JSON que sai na etiqueta ({"id": 850, "op": "...", ...}), só o
+    número da OP (ex.: "850") ou o JSON de item. Retorna None se não achar.
+    """
+    import json
+
+    txt = (codigo or '').strip()
+    if not txt:
+        return None
+    try:
+        dados = json.loads(txt)
+        if isinstance(dados, dict):
+            for chave in ('id', 'op_id', 'id_op', 'obra_op_id'):
+                valor = dados.get(chave)
+                if str(valor or '').isdigit():
+                    return int(valor)
+    except (ValueError, TypeError):
+        pass
+    if txt.isdigit():
+        return int(txt)
+    return None
+
+
+def _cliente_da_op(op):
+    """Cliente da OP — campo da própria OP é a fonte.
+
+    Fallback para o cliente/nome da obra só se a OP estiver sem cliente.
+    """
+    cli = (op.cliente or '').strip()
+    if cli:
+        return cli
+    if op.obra_id:
+        obra = op.obra
+        return (obra.cliente or '').strip() or (obra.nome or '').strip()
+    return ''
+
+
+def _cliente_da_obra(obra):
+    return ((obra.cliente or '').strip() or (obra.nome or '').strip())
+
+
+def _ops_na_expedicao(romaneio=None):
+    """Todas as OPs fisicamente na Expedição, marcando as que já estão em romaneio.
+
+    Devolve lista de (obra_op, numero_do_romaneio_onde_esta|None). A OP que já
+    está em outra carga continua aparecendo na tela (para o operador saber onde
+    ela está), mas fica bloqueada para seleção.
+    """
+    ocupacao = {}
+    itens = (RomaneioItem.objects
+             .exclude(romaneio__status='CANCELADO')
+             .values('obra_op_id', 'romaneio__numero', 'romaneio_id'))
+    for item in itens:
+        ocupacao[item['obra_op_id']] = item['romaneio__numero'] or f'ROM#{item["romaneio_id"]}'
+    if romaneio:
+        # as OPs deste próprio romaneio contam como livres para ele
+        for op_id in romaneio.itens.values_list('obra_op_id', flat=True):
+            ocupacao.pop(op_id, None)
+
+    ids = set(RastreioOP.objects.filter(setor_atual=SETOR_EXPEDICAO).values_list('op_id', flat=True))
+    ops = (ObraOP.objects
+           .filter(pk__in=ids)
+           .select_related('obra')
+           .order_by('obra__codigo', 'codigo_esquadria'))
+    return [(op, ocupacao.get(op.pk)) for op in ops]
 
 
 def _ops_disponiveis(romaneio=None):
@@ -111,6 +181,16 @@ def lista_romaneios(request):
     params = request.GET.copy()
     params.pop('page', None)
 
+    # OPs fisicamente na Expedição x já comprometidas em romaneio
+    ids_expedicao = (RastreioOP.objects
+                     .filter(setor_atual=SETOR_EXPEDICAO)
+                     .values('op_id'))
+    na_expedicao = len({r['op_id'] for r in ids_expedicao})
+    em_romaneio = (RomaneioItem.objects
+                   .exclude(romaneio__status='CANCELADO')
+                   .filter(obra_op_id__in=ids_expedicao)
+                   .values('obra_op_id').distinct().count())
+
     # Contadores para os cards
     contagem = {
         'abertos': Romaneio.objects.filter(status='ABERTO').count(),
@@ -132,6 +212,8 @@ def lista_romaneios(request):
         'status_opcoes': Romaneio._meta.get_field('status').choices,
         'contagem': contagem,
         'disponiveis': _ops_disponiveis().count(),
+        'na_expedicao': na_expedicao,
+        'em_romaneio': em_romaneio,
     }
     return render(request, 'core/romaneio/lista_romaneio.html', context)
 
@@ -213,16 +295,38 @@ def novo_romaneio(request):
         return redirect('detalhe_romaneio', romaneio_id=romaneio.pk)
 
     # GET: formulario
+    cliente_sel = (request.GET.get('cliente') or '').strip()
     obra_id = request.GET.get('obra', '').strip()
-    disponiveis = _ops_disponiveis()
+
+    todas = _ops_na_expedicao()
+    disponiveis = todas
+    if cliente_sel:
+        disponiveis = [(o, r) for (o, r) in disponiveis
+                       if (_cliente_da_op(o) == cliente_sel)]
     if obra_id:
-        disponiveis = disponiveis.filter(obra_id=obra_id)
+        disponiveis = [(o, r) for (o, r) in disponiveis if str(o.obra_id) == obra_id]
+
+    # clientes que têm OP na Expedição (é o ponto de partida da escolha)
+    clientes = sorted({_cliente_da_op(o) for (o, _) in todas if _cliente_da_op(o)})
+
+    # Obras que realmente têm OP na Expedição (é isso que o operador enxerga).
+    # Se escolheu cliente, só as obras das OPs daquele cliente.
+    obras_map = {}
+    for (op, _) in todas:
+        if cliente_sel and _cliente_da_op(op) != cliente_sel:
+            continue
+        if op.obra_id and op.obra_id not in obras_map:
+            obras_map[op.obra_id] = op.obra
+    obras = sorted(obras_map.values(), key=lambda ob: (ob.codigo or ''))
 
     context = {
-        'obras': Obra.objects.order_by('codigo'),
+        'clientes': clientes,
+        'cliente_selecionado': cliente_sel,
+        'obras': obras,
         'veiculos': Veiculo.objects.filter(ativo=True).order_by('placa'),
-        'disponiveis': disponiveis.select_related('obra'),
-        'total_disponivel': _ops_disponiveis().count(),
+        'disponiveis': disponiveis,
+        'total_disponivel': sum(1 for _, ocup in disponiveis if not ocup),
+        'total_expedicao': len(disponiveis),
         'obra_selecionada': obra_id,
     }
     return render(request, 'core/romaneio/novo_romaneio.html', context)
@@ -270,6 +374,85 @@ def detalhe_romaneio(request, romaneio_id):
             if item:
                 item.delete()
                 messages.success(request, 'OP removida do romaneio.')
+            return redirect('detalhe_romaneio', romaneio_id=romaneio.pk)
+
+        if acao == 'bipar':
+            codigo = request.POST.get('codigo', '').strip()
+            op_id_bip = _op_id_do_qr(codigo)
+            op = (ObraOP.objects.filter(pk=op_id_bip).select_related('obra').first()
+                  if op_id_bip else None)
+            if not op:
+                messages.error(
+                    request,
+                    f'QR não reconhecido. Leitura: {codigo[:60] or "(vazio)"}',
+                )
+                return redirect('detalhe_romaneio', romaneio_id=romaneio.pk)
+
+            rastreio = RastreioOP.objects.filter(op_id=op.pk).first()
+            if not rastreio or rastreio.setor_atual != SETOR_EXPEDICAO:
+                messages.error(
+                    request,
+                    f'OP {op.codigo_formatado} ainda não chegou na Expedição '
+                    f'(está em {rastreio.setor_atual_nome if rastreio else "sem rastreio"}).',
+                )
+                return redirect('detalhe_romaneio', romaneio_id=romaneio.pk)
+
+            item = RomaneioItem.objects.filter(romaneio=romaneio, obra_op=op).first()
+            total_op = int(op.quantidade or 1)
+            if item:
+                if item.quantidade >= total_op:
+                    messages.warning(
+                        request,
+                        f'OP {op.codigo_formatado}: já bipada {item.quantidade}/{total_op}. '
+                        'Quantidade completa.',
+                    )
+                else:
+                    item.quantidade += 1
+                    item.save(update_fields=['quantidade'])
+                    if item.quantidade == total_op:
+                        messages.success(
+                            request,
+                            f'OP {op.codigo_formatado}: {item.quantidade}/{total_op} — '
+                            'quantidade completa.',
+                        )
+                    else:
+                        messages.success(
+                            request,
+                            f'OP {op.codigo_formatado}: {item.quantidade}/{total_op} bipada(s).',
+                        )
+            else:
+                RomaneioItem.objects.create(
+                    romaneio=romaneio, obra_op=op, quantidade=1,
+                    peso_kg=op.peso, volumes=1,
+                )
+                messages.success(
+                    request,
+                    f'OP {op.codigo_formatado} adicionada — 1/{total_op} bipada(s).',
+                )
+            return redirect('detalhe_romaneio', romaneio_id=romaneio.pk)
+
+        if acao == 'qtd':
+            item_id = request.POST.get('item_id', '').strip()
+            qtd_nova = request.POST.get('quantidade', '').strip()
+            item = RomaneioItem.objects.filter(pk=item_id, romaneio=romaneio).first()
+            if item and qtd_nova.isdigit():
+                qtd_int = int(qtd_nova)
+                total_op = int(item.obra_op.quantidade or 0)
+                if qtd_int < 1:
+                    messages.error(request, 'Quantidade tem de ser pelo menos 1.')
+                elif total_op and qtd_int > total_op:
+                    messages.error(
+                        request,
+                        f'OP {item.obra_op.codigo_formatado} só tem {total_op} peça(s). '
+                        f'A quantidade não pode passar disso.',
+                    )
+                else:
+                    item.quantidade = qtd_int
+                    item.save(update_fields=['quantidade'])
+                    messages.success(
+                        request,
+                        f'OP {item.obra_op.codigo_formatado}: quantidade {qtd_int}/{total_op}.',
+                    )
             return redirect('detalhe_romaneio', romaneio_id=romaneio.pk)
 
         if acao == 'conferir':
@@ -324,12 +507,17 @@ def detalhe_romaneio(request, romaneio_id):
             return redirect('detalhe_romaneio', romaneio_id=romaneio.pk)
 
     from core.models import STATUS_ROMANEIO
+    itens = list(romaneio.itens.select_related('obra_op', 'obra_op__obra'))
+    total_volumes = sum(int(i.volumes or i.quantidade or 0) for i in itens)
+    conferidas = sum(1 for i in itens if i.conferido)
     context = {
         'romaneio': romaneio,
-        'itens': romaneio.itens.select_related('obra_op', 'obra_op__obra'),
-        'disponiveis': _ops_disponiveis(romaneio).select_related('obra'),
+        'itens': itens,
+        'disponiveis': _ops_na_expedicao(romaneio),
         'veiculos': Veiculo.objects.filter(ativo=True).order_by('placa'),
         'status_opcoes': STATUS_ROMANEIO,
+        'total_volumes': total_volumes,
+        'conferidas': conferidas,
     }
     return render(request, 'core/romaneio/detalhe_romaneio.html', context)
 
@@ -337,15 +525,85 @@ def detalhe_romaneio(request, romaneio_id):
 @login_required(login_url='login')
 @requer_rotina('lista_romaneios')
 def imprimir_romaneio(request, romaneio_id):
-    """Romaneio em folha A4 para o motorista levar e colher assinatura."""
+    """Comprovante de Entrega em folha A4 paisagem — espelho da planilha
+    "COMPROVANTE EXEMPLO" (aba Romaneio Premium): cabeçalho com logo e título,
+    bloco de dados, relação de material, totais, checklist, observações e
+    assinaturas."""
     romaneio = get_object_or_404(
         Romaneio.objects.select_related('obra', 'veiculo', 'criado_por'),
         pk=romaneio_id,
     )
+
+    itens = []
+    total_volumes = 0
+    total_peso_perfil = Decimal('0')
+    total_m3 = Decimal('0')
+    total_peso_vidro = Decimal('0')
+
+    qs = romaneio.itens.select_related('obra_op', 'obra_op__obra').order_by('obra_op__codigo_documento')
+    for seq, item in enumerate(qs, start=1):
+        op = item.obra_op
+        largura = Decimal(str(op.largura or 0))
+        altura = Decimal(str(op.altura or 0))
+        quantidade = int(item.quantidade or 0)
+        # M³ = L x A x QTD (em metros) — mesma fórmula da planilha
+        m3 = (largura * altura * quantidade) / Decimal('1000000') if largura and altura else Decimal('0')
+
+        peso_perfil = item.peso_kg if item.peso_kg is not None else None
+        itens.append({
+            'seq': seq,
+            'tipo': (op.codigo_esquadria or op.tipologia or '').strip(),
+            'descricao': (op.descricao or op.sistema or '').strip(),
+            'quantidade': quantidade,
+            'largura': int(largura) if largura else None,
+            'altura': int(altura) if altura else None,
+            'observacao': (item.observacao or op.vidro_descricao or '').strip(),
+            'localizacao': (op.localizacao or '').strip(),
+            'cliente_op': (op.cliente or '').strip(),
+            'peso_perfil': peso_perfil,
+            'm3': m3,
+            'peso_vidro': None,
+        })
+
+        total_volumes += quantidade
+        if peso_perfil is not None:
+            total_peso_perfil += Decimal(str(peso_perfil))
+        total_m3 += m3
+
+    # completa a folha até 6 linhas, como no modelo
+    linhas_vazias = range(max(0, 6 - len(itens)))
+
+    # Cliente do comprovante: vem da OP (é onde o dado vive); fallback obra.
+    cliente = ''
+    for i in itens:
+        if i.get('cliente_op'):
+            cliente = i['cliente_op']
+            break
+    if not cliente:
+        cliente = (romaneio.obra.cliente or '').strip()
+    if not cliente:
+        cliente = (romaneio.obra.nome or '').strip() if (romaneio.obra.nome or '') != romaneio.obra.codigo else ''
+
+    # Obra sem repetir código quando o nome é igual ao código.
+    obra_nome = (romaneio.obra.nome or '').strip()
+    obra_exibicao = romaneio.obra.codigo
+    if obra_nome and obra_nome != romaneio.obra.codigo:
+        obra_exibicao = f'{romaneio.obra.codigo} — {obra_nome}'
+
     context = {
         'romaneio': romaneio,
-        'itens': romaneio.itens.select_related('obra_op', 'obra_op__obra'),
+        'cliente': cliente,
+        'obra_exibicao': obra_exibicao,
+        'itens': itens,
+        'linhas_vazias': linhas_vazias,
+        'total_volumes': total_volumes,
+        'total_peso_perfil': total_peso_perfil if total_peso_perfil else None,
+        'total_m3': total_m3 if total_m3 else None,
+        'total_peso_vidro': total_peso_vidro if total_peso_vidro else None,
+        'peso_total': sum((Decimal(str(i['peso_perfil'])) for i in itens if i['peso_perfil'] is not None), Decimal('0')),
         'gerado_em': timezone.now(),
+        'hoje': timezone.localdate(),
+        'usuario': (request.user.get_full_name() or request.user.username),
     }
     return render(request, 'core/romaneio/imprimir_romaneio.html', context)
 
@@ -356,6 +614,19 @@ def excluir_romaneio(request, romaneio_id):
     """Exclui um romaneio (so se ainda nao saiu)."""
     romaneio = get_object_or_404(Romaneio, pk=romaneio_id)
     if request.method != 'POST':
+        return redirect('detalhe_romaneio', romaneio_id=romaneio.pk)
+
+    # Exclusão de romaneio de entrega é restrita ao superusuário: apaga a carga
+    # e o vínculo das OPs, então não fica na mão de qualquer operador.
+    if not request.user.is_superuser:
+        logger.warning(
+            'Exclusao de romaneio %s bloqueada para %s (nao superusuario)',
+            romaneio.numero, request.user.username,
+        )
+        messages.error(
+            request,
+            'Somente o superusuário pode excluir romaneio de entrega.',
+        )
         return redirect('detalhe_romaneio', romaneio_id=romaneio.pk)
 
     if not romaneio.pode_editar:

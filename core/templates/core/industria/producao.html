@@ -1,250 +1,301 @@
 {% extends 'core/base.html' %}
-{% load static %}
+{% load static rastreio_extras %}
 
 {% block content %}
-<div class="prod-wrap">
+<div class="prod"{% if reset_segundos %} data-reset="{{ reset_segundos }}"{% endif %}>
 
-    <!-- Cabecalho minimo -->
-    <div class="prod-head">
-        <div>
-            <span class="prod-title">Produção</span>
-            <span class="prod-user">
-                {{ request.user.get_full_name|default:request.user.username }}
-                {% if setor_usuario %}<span class="prod-setor-chip">{{ setor_usuario.nome }}</span>{% endif %}
-            </span>
+    <!-- ===================== TOPO ===================== -->
+    <header class="prod-topo">
+        <div class="prod-topo-titulos">
+            <div class="prod-marca">PRODUÇÃO</div>
+            <div class="prod-setor-bloco">
+                <span class="prod-setor-rotulo">VOCÊ ESTÁ NO SETOR</span>
+                <span class="prod-setor-nome">{{ setor_usuario.nome|default:"SEM SETOR" }}</span>
+            </div>
         </div>
-        <a href="{% url 'menu_principal' %}" class="prod-back" title="Início">
-            <i class="fa-solid fa-house"></i>
+        <div class="prod-topo-direita">
+            <span class="prod-usuario">
+                <i class="fa-solid fa-user"></i> {{ request.user.get_full_name|default:request.user.username }}
+            </span>
+            <a href="{% url 'menu_principal' %}" class="prod-inicio" title="Voltar ao início">
+                <i class="fa-solid fa-house"></i>
+            </a>
+        </div>
+    </header>
+
+    <!-- ===================== MENSAGEM / ESTADO ===================== -->
+    {% if resultado and resultado.bip == 'saida' %}
+    <section class="alerta alerta-ok">
+        <div class="alerta-icone"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="alerta-corpo">
+            <div class="alerta-etiqueta">FINALIZADO</div>
+            <div class="alerta-titulo">Saiu de {{ resultado.setor.nome|upper }}</div>
+            {% if resultado.proximo_setor %}
+            <div class="alerta-detalhe">Agora vai para <strong>{{ resultado.proximo_setor|upper }}</strong>.</div>
+            {% endif %}
+            <div class="alerta-dica">Bipe a próxima OP quando ela chegar aqui.</div>
+        </div>
+        {% if resultado.quantidade_produzida %}
+        <div class="alerta-numero">
+            <span>{{ resultado.quantidade_produzida }}</span>
+            <small>peça{{ resultado.quantidade_produzida|pluralize }}</small>
+        </div>
+        {% endif %}
+    </section>
+
+    {% elif erro %}
+    <section class="alerta alerta-erro">
+        <div class="alerta-icone"><i class="fa-solid fa-circle-exclamation"></i></div>
+        <div class="alerta-corpo">
+            <div class="alerta-etiqueta">ATENÇÃO</div>
+            <div class="alerta-titulo">Não foi possível registrar</div>
+            <div class="alerta-detalhe">{{ erro }}</div>
+            <div class="alerta-dica">Se não entender o motivo, chame o encarregado.</div>
+        </div>
+    </section>
+
+    {% elif precisa_mesa %}
+    <section class="alerta alerta-pergunta">
+        <div class="alerta-icone"><i class="fa-solid fa-table-cells"></i></div>
+        <div class="alerta-corpo">
+            <div class="alerta-etiqueta">IDENTIFIQUE SUA MESA</div>
+            <div class="alerta-titulo">Em qual MESA você está trabalhando?</div>
+            <div class="alerta-dica">Cada mesa tem a sua OP. Toque no número da SUA mesa.</div>
+        </div>
+    </section>
+    <section class="escolhas escolhas-mesa">
+        {% for m in "1234567" %}
+        <a href="?codigo={{ op_id_pendente }}&mesa={{ m }}{% if setor_param %}&setor={{ setor_param }}{% endif %}" class="escolha escolha-mesa">
+            <span class="escolha-num">{{ m }}</span>
+            <span class="escolha-txt">MESA</span>
         </a>
+        {% endfor %}
+    </section>
+
+    {% elif precisa_vidro %}
+    <section class="alerta alerta-pergunta">
+        <div class="alerta-icone"><i class="fa-solid fa-gem"></i></div>
+        <div class="alerta-corpo">
+            <div class="alerta-etiqueta">PASSO 1 DE 2</div>
+            <div class="alerta-titulo">Esta OP tem VIDRO?</div>
+            <div class="alerta-dica">Sua mesa: <strong>MESA {{ resultado.mesa_definida }}</strong>.</div>
+        </div>
+    </section>
+    <section class="escolhas escolhas-vidro">
+        <a href="?codigo={{ op_id_pendente }}&mesa={{ resultado.mesa_definida }}&vidro=sim{% if setor_param %}&setor={{ setor_param }}{% endif %}" class="escolha escolha-sim">
+            <i class="fa-solid fa-check"></i>
+            <span class="escolha-txt">SIM, TEM VIDRO</span>
+        </a>
+        <a href="?codigo={{ op_id_pendente }}&mesa={{ resultado.mesa_definida }}&vidro=nao{% if setor_param %}&setor={{ setor_param }}{% endif %}" class="escolha escolha-nao">
+            <i class="fa-solid fa-xmark"></i>
+            <span class="escolha-txt">NÃO TEM VIDRO</span>
+        </a>
+    </section>
+
+    {% elif precisa_quantidade_etiqueta %}
+    <section class="alerta alerta-pergunta">
+        <div class="alerta-icone"><i class="fa-solid fa-tag"></i></div>
+        <div class="alerta-corpo">
+            <div class="alerta-etiqueta">PASSO 2 DE 2</div>
+            <div class="alerta-titulo">Quantas etiquetas imprimir?</div>
+            <div class="alerta-dica">Confira os dados abaixo antes de confirmar.</div>
+        </div>
+    </section>
+
+    <div class="resumo-op">
+        <div class="resumo-linha">
+            <span class="resumo-rotulo">OP</span>
+            <span class="resumo-valor">{{ resultado.rastreio.op_numero|default:resultado.rastreio.op_id }}</span>
+        </div>
+        <div class="resumo-linha">
+            <span class="resumo-rotulo">CÓDIGO</span>
+            <span class="resumo-valor">{{ resultado.rastreio.codigo_esquadria|default:"—" }}</span>
+        </div>
+        <div class="resumo-linha">
+            <span class="resumo-rotulo">DESCRIÇÃO</span>
+            <span class="resumo-valor">{{ resultado.rastreio.tipologia|default:"—" }}{% if resultado.rastreio.sistema %} · {{ resultado.rastreio.sistema }}{% endif %}</span>
+        </div>
+        <div class="resumo-linha">
+            <span class="resumo-rotulo">MEDIDA</span>
+            <span class="resumo-valor">{{ resultado.rastreio.largura|default:"—" }} × {{ resultado.rastreio.altura|default:"—" }} mm</span>
+        </div>
+        <div class="resumo-linha">
+            <span class="resumo-rotulo">CLIENTE</span>
+            <span class="resumo-valor">{{ resultado.rastreio.cliente|default:"—" }}</span>
+        </div>
+        <div class="resumo-linha">
+            <span class="resumo-rotulo">MESA</span>
+            <span class="resumo-valor">{{ resultado.rastreio.movimentacoes|get_mesa_mesa|default:mesa_definida|default:"1" }}</span>
+        </div>
     </div>
 
-    <!-- ============================== -->
-    <!-- MENSAGEM DE ESTADO             -->
-    <!-- ============================== -->
-    {% if resultado and resultado.bip == 'saida' %}
-            <div class="prod-msg prod-msg-ok">
-                <i class="fa-solid fa-circle-check"></i>
-                <div>
-                    <strong>Trabalho finalizado!</strong>
-                    <span>
-                        OP liberada do setor {{ resultado.setor.nome }}.
-                        {% if resultado.quantidade_produzida %}Produzidas: {{ resultado.quantidade_produzida }} peça{{ resultado.quantidade_produzida|pluralize }}. {% endif %}Bipe a próxima OP.
-                    </span>
-                </div>
-            </div>
-    {% elif erro %}
-            <div class="prod-msg prod-msg-erro">
-                <i class="fa-solid fa-circle-exclamation"></i>
-                <div>
-                    <strong>Ops…</strong>
-                    <span>{{ erro }}</span>
-                </div>
-            </div>
-    {% elif precisa_mesa %}
-            <!-- DEBUG: precisa_mesa={{ precisa_mesa }} precisa_vidro={{ precisa_vidro }} precisa_qtd={{ precisa_quantidade_etiqueta }} -->
-            <div class="prod-msg prod-msg-vidro">
-                <i class="fa-solid fa-table-cells"></i>
-                <div>
-                    <strong>Informe a mesa (1 a 7):</strong>
-                    <div class="prod-mesa-btns">
-                        {% for m in "1234567" %}
-                        <a href="?codigo={{ op_id_pendente }}&mesa={{ m }}{% if setor_param %}&setor={{ setor_param }}{% endif %}" class="prod-btn prod-btn-mesa">
-                            Mesa {{ m }}
-                        </a>
-                        {% endfor %}
-                    </div>
-                </div>
-            </div>
-    {% elif precisa_vidro %}
-            <!-- DEBUG: precisa_mesa={{ precisa_mesa }} precisa_vidro={{ precisa_vidro }} precisa_qtd={{ precisa_quantidade_etiqueta }} -->
-            <div class="prod-msg prod-msg-vidro">
-                <i class="fa-solid fa-circle-question"></i>
-                <div>
-                    <strong>Mesa {{ resultado.mesa_definida }} — Esta OP tem vidro?</strong>
-                    <div class="prod-vidro-btns">
-                        <a href="?codigo={{ op_id_pendente }}&mesa={{ resultado.mesa_definida }}&vidro=sim{% if setor_param %}&setor={{ setor_param }}{% endif %}" class="prod-btn prod-btn-sim">
-                            <i class="fa-solid fa-check"></i> Sim
-                        </a>
-                        <a href="?codigo={{ op_id_pendente }}&mesa={{ resultado.mesa_definida }}&vidro=nao{% if setor_param %}&setor={{ setor_param }}{% endif %}" class="prod-btn prod-btn-nao">
-                            <i class="fa-solid fa-xmark"></i> Não
-                        </a>
-                    </div>
-                </div>
-            </div>
-    {% elif precisa_quantidade_etiqueta %}
-            <!-- DEBUG: precisa_mesa={{ precisa_mesa }} precisa_vidro={{ precisa_vidro }} precisa_qtd={{ precisa_quantidade_etiqueta }} -->
-            <div class="prod-msg prod-msg-vidro">
-                <i class="fa-solid fa-tag"></i>
-                <div>
-                    <strong>Etiqueta de Esquadrias</strong>
-                    <span>Confira os dados e informe a quantidade produzida:</span>
-                </div>
-            </div>
+    <form method="POST" action="{% url 'producao' %}" class="form-qtd" id="formQuantidade">
+        {% csrf_token %}
+        <input type="hidden" name="op_id" value="{{ resultado.rastreio.op_id }}">
+        <input type="hidden" name="setor" value="{{ setor_param }}">
+        <input type="hidden" name="mesa" value="{{ mesa_definida|default:1 }}">
+        <input type="hidden" name="vidro" value="{{ tem_vidro_ctx|yesno:'sim,nao' }}">
 
-            <!-- Etiqueta de Esquadrias inline -->
-            <div class="etiqueta-inline-card">
-                <div class="etiqueta-inline-header">
-                    <div class="etiqueta-empresa">CASANOVA ESQUADRIAS</div>
-                    <div class="etiqueta-op">OP {{ resultado.rastreio.op_numero|default:resultado.rastreio.op_id }}</div>
-                    <span class="etiqueta-mesa-badge">MESA {{ resultado.rastreio.movimentacoes|get_mesa_mesa|default:"1" }}</span>
-                </div>
-
-                <div class="etiqueta-inline-body">
-                    <div class="etiqueta-col-esquerda">
-                        <table class="etiqueta-tabela-compacta">
-                            <tr>
-                                <th class="label">TIPOLOGIA</th>
-                                <td class="valor">{{ resultado.rastreio.codigo_esquadria|default:"—" }}</td>
-                            </tr>
-                            <tr>
-                                <th class="label">SISTEMA</th>
-                                <td class="valor">{{ resultado.rastreio.tipologia|default:"—" }} {% if resultado.rastreio.sistema %} / {{ resultado.rastreio.sistema }}{% endif %}</td>
-                            </tr>
-                            <tr>
-                                <th class="label">MEDIDAS</th>
-                                <td class="valor">{{ resultado.rastreio.largura|default:"—" }} x {{ resultado.rastreio.altura|default:"—" }} mm</td>
-                            </tr>
-                            <tr>
-                                <th class="label">CLIENTE</th>
-                                <td class="valor">{{ resultado.rastreio.cliente|default:"—" }}</td>
-                            </tr>
-                            <tr>
-                                <th class="label">LOCAL</th>
-                                <td class="valor">{{ resultado.rastreio.localizacao|default:resultado.rastreio.vidro_localizacao|default:"—" }}</td>
-                            </tr>
-                            <tr>
-                                <th class="label">OBRA</th>
-                                <td class="valor">{{ resultado.rastreio.obra_obj.codigo }} - {{ resultado.rastreio.obra_obj.nome|truncatechars:25 }}</td>
-                            </tr>
-                        </table>
-                    </div>
-                    <div class="etiqueta-col-direita">
-                        <div class="etiqueta-mesa-grande">
-                            <div class="etiqueta-mesa-label">MESA</div>
-                            <div class="etiqueta-mesa-numero">{{ resultado.rastreio.movimentacoes|get_mesa_mesa|default:"1" }}</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Campo de quantidade -->
-            <form method="POST" action="{% url 'producao' %}" class="etiqueta-qtd-form">
-                {% csrf_token %}
-                <input type="hidden" name="op_id" value="{{ resultado.rastreio.op_id }}">
-                <input type="hidden" name="setor" value="{{ setor_param }}">
-                <input type="hidden" name="mesa" value="{{ mesa_definida|default:1 }}">
-                <input type="hidden" name="vidro" value="{{ tem_vidro_ctx|yesno:'sim,nao' }}">
-                <div class="prod-qtd-row">
-                    <label class="prod-qtd-label">Quantidade Produzida <span class="text-danger">*</span></label>
-                    <input type="number" name="quantidade_produzida" class="prod-input-qtd" value="1" min="1" required autofocus>
-                </div>
-                <div class="prod-qtd-row">
-                    <label class="prod-qtd-label">Observação</label>
-                    <input type="text" name="observacao" class="prod-input-obs" placeholder="Opcional">
-                </div>
-                <button type="submit" class="prod-btn-confirmar">
-                    <i class="fa-solid fa-print me-2"></i> Finalizar e Imprimir Etiqueta
-                </button>
-            </form>
-    {% elif resultado and resultado.liberada_com_sucesso %}
-            <div class="prod-msg prod-msg-ok">
-                <i class="fa-solid fa-circle-check"></i>
-                <div>
-                    <strong>OP liberada com sucesso!</strong>
-                    <span>Mesa {{ resultado.mesa }} • Vidro: {{ resultado.tem_vidro|yesno:"Sim,Não" }} → Próximo: {{ resultado.proximo_setor }}</span>
-                </div>
-            </div>
-    {% elif resultado and resultado.vidro_definido %}
-            <div class="prod-msg prod-msg-ok">
-                <i class="fa-solid fa-circle-check"></i>
-                <div>
-                    <strong>Vidro definido!</strong>
-                    <span>Bipe novamente para liberar a OP.</span>
-                </div>
-            </div>
-    {% elif not pode_registrar %}
-            <div class="prod-msg prod-msg-erro">
-                <i class="fa-solid fa-user-lock"></i>
-                <div>
-                    <strong>Sem setor vinculado</strong>
-                    <span>Peça ao administrador para vincular um setor de produção ao seu perfil.</span>
-                </div>
-            </div>
-    {% elif not resultado %}
-            <div class="prod-msg prod-msg-idle">
-                <i class="fa-solid fa-qrcode"></i>
-                <div>
-                    <strong>Escaneie a OP</strong>
-                    <span>Aponte o leitor para o código e ele registra sozinho.</span>
-                </div>
-            </div>
-    {% elif resultado and resultado.bip == 'entrada' %}
-            <div class="prod-msg prod-msg-ok">
-                <i class="fa-solid fa-circle-check"></i>
-                <div>
-                    <strong>Trabalho iniciado!</strong>
-                    <span>
-                        OP {{ resultado.rastreio.op_numero|default:resultado.rastreio.op_id }} recebida no setor {{ resultado.setor.nome }}.
-                        Bipe novamente para finalizar e liberar.
-                    </span>
-                </div>
-            </div>
-    {% endif %}
-
-    <!-- ============================== -->
-    <!-- ETAPA 1: CAMPO DE LEITURA      -->
-    <!-- ============================== -->
-    {% if pode_registrar %}
-    <div class="prod-scan {% if resultado and resultado.bip == 'entrada' %}prod-scan-muted{% endif %}">
-        <div class="prod-scan-head">
-            <span class="prod-step-num {% if resultado and resultado.bip == 'entrada' %}prod-step-num-off{% endif %}">1</span>
-            <strong>Bipe ou digite o código da OP</strong>
+        <label class="qtd-rotulo" for="campoQtd">QUANTIDADE DE ETIQUETAS</label>
+        <div class="qtd-controle">
+            <button type="button" class="qtd-passo" id="btnMenos" aria-label="Diminuir">
+                <i class="fa-solid fa-minus"></i>
+            </button>
+            <input type="number" id="campoQtd" name="quantidade_produzida"
+                   class="qtd-campo" value="1" min="1" inputmode="numeric" autofocus required>
+            <button type="button" class="qtd-passo" id="btnMais" aria-label="Aumentar">
+                <i class="fa-solid fa-plus"></i>
+            </button>
         </div>
 
-        <form method="GET" action="{% url 'producao' %}" id="formEscanear">
+        <input type="text" name="observacao" class="qtd-obs" placeholder="Observação (opcional)">
+
+        <button type="submit" class="botao-gigante botao-confirmar">
+            <i class="fa-solid fa-print"></i> CONFIRMAR E IMPRIMIR
+        </button>
+    </form>
+
+    {% elif resultado and resultado.liberada_com_sucesso %}
+    <section class="alerta alerta-ok">
+        <div class="alerta-icone"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="alerta-corpo">
+            <div class="alerta-etiqueta">LIBERADA</div>
+            <div class="alerta-titulo">Saiu da MESA {{ resultado.mesa }}</div>
+            <div class="alerta-detalhe">Vidro: <strong>{{ resultado.tem_vidro|yesno:"SIM,NÃO" }}</strong> · Agora vai para <strong>{{ resultado.proximo_setor|upper }}</strong>.</div>
+        </div>
+    </section>
+
+    {% elif resultado and resultado.vidro_definido %}
+    <section class="alerta alerta-ok">
+        <div class="alerta-icone"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="alerta-corpo">
+            <div class="alerta-etiqueta">ANOTADO</div>
+            <div class="alerta-titulo">Vidro definido</div>
+            <div class="alerta-dica">Bipe a OP novamente para finalizar.</div>
+        </div>
+    </section>
+
+    {% elif not pode_registrar %}
+    <section class="alerta alerta-erro">
+        <div class="alerta-icone"><i class="fa-solid fa-user-lock"></i></div>
+        <div class="alerta-corpo">
+            <div class="alerta-etiqueta">SEM PERMISSÃO</div>
+            <div class="alerta-titulo">Seu usuário não está ligado a um setor</div>
+            <div class="alerta-dica">Peça ao administrador para vincular seu setor de produção.</div>
+        </div>
+    </section>
+
+    {% elif resultado and resultado.bip == 'entrada' %}
+    <section class="alerta alerta-iniciado">
+        <div class="alerta-icone"><i class="fa-solid fa-play"></i></div>
+        <div class="alerta-corpo">
+            <div class="alerta-etiqueta">INICIADO</div>
+            <div class="alerta-titulo">OP {{ resultado.rastreio.op_numero|default:resultado.rastreio.op_id }} está em {{ resultado.setor.nome|upper }}{% if resultado.mesa %} — MESA {{ resultado.mesa }}{% endif %}</div>
+            <div class="alerta-detalhe">Código {{ resultado.rastreio.codigo_esquadria|default:"—" }} · {{ resultado.rastreio.cliente|default:"—" }}</div>
+            <div class="alerta-dica">Quando terminar, bipe esta MESMA OP de novo para liberar.</div>
+        </div>
+    </section>
+
+    {% else %}
+    <section class="alerta alerta-ocioso">
+        <div class="alerta-icone"><i class="fa-solid fa-barcode"></i></div>
+        <div class="alerta-corpo">
+            <div class="alerta-etiqueta">AGUARDANDO LEITURA</div>
+            <div class="alerta-titulo">Bipe a OP para começar</div>
+            <div class="alerta-dica">1º bip = iniciar o trabalho · 2º bip = finalizar e liberar.</div>
+            <div class="alerta-dica">Cada operador bipa a SUA OP. A tela volta ao início sozinha em poucos segundos.</div>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if resultado or erro %}
+    <div class="prod-carimbo">
+        <i class="fa-solid fa-clock"></i>
+        Última leitura às <strong>{{ registrado_em|date:"H:i" }}</strong>
+        <span class="prod-carimbo-sep">·</span>
+        <strong>o próximo já pode bipar</strong>
+    </div>
+    {% endif %}
+
+    <!-- ===================== PAINEL DAS 7 MESAS ===================== -->
+    {% if mostrar_painel_mesas %}
+    <section class="painel">
+        <div class="painel-topo">
+            <span class="painel-titulo"><i class="fa-solid fa-table-cells"></i> SUAS 7 MESAS</span>
+            <span class="painel-ajuda">Cada mesa mostra a OP que está sendo feita nela agora.</span>
+        </div>
+        <div class="painel-grid">
+            {% for m in painel_mesas %}
+            <div class="mesa-card {% if m.info %}mesa-ocupada{% else %}mesa-livre{% endif %}">
+                <div class="mesa-num">MESA {{ m.numero }}</div>
+                {% if m.info %}
+                <div class="mesa-op">OP {{ m.info.op_numero }}</div>
+                <div class="mesa-sub">{{ m.info.variante|truncatechars:22|default:"—" }}</div>
+                <div class="mesa-tempo">{{ m.info.desde }} · {{ m.info.minutos }} min</div>
+                {% else %}
+                <div class="mesa-vazia">LIVRE</div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- ===================== LEITURA ===================== -->
+    {% if pode_registrar and not precisa_mesa and not precisa_vidro and not precisa_quantidade_etiqueta %}
+    <section class="leitura">
+        <div class="leitura-rotulo">
+            <i class="fa-solid fa-barcode"></i> LEIA O CÓDIGO DA OP
+        </div>
+        <form method="GET" action="{% url 'producao' %}" id="formEscanear" autocomplete="off">
             {% if setor_param %}<input type="hidden" name="setor" value="{{ setor_param }}">{% endif %}
-            <div class="prod-input-group">
+            <div class="leitura-campo-linha">
                 <input type="text" name="codigo" id="campoCodigo"
-                       class="prod-input"
-                       placeholder="Escaneie aqui"
+                       class="leitura-campo"
+                       placeholder="Aponte o leitor aqui"
                        autocomplete="off" autocapitalize="off" autocorrect="off"
-                       autofocus value="">
-                <button type="submit" class="prod-btn-go" aria-label="Registrar">
+                       spellcheck="false" autofocus value="">
+                <button type="submit" class="leitura-botao" aria-label="Registrar">
                     <i class="fa-solid fa-arrow-right"></i>
                 </button>
             </div>
         </form>
 
-        <!-- Botao da camera: so aparece onde a API existe (HTTPS ou localhost) -->
-        <button type="button" class="prod-btn-camera" id="btnCamera" hidden>
-            <i class="fa-solid fa-camera"></i> Escanear com a câmera
+        <button type="button" class="leitura-camera" id="btnCamera" hidden>
+            <i class="fa-solid fa-camera"></i> USAR A CÂMERA
         </button>
 
-        <!-- Fora do HTTPS o navegador bloqueia a camera e esconde o botao.
-             Sem este aviso o operador nao ve botao nenhum e nao sabe por que. -->
-        <div class="prod-aviso-https" id="avisoHttps" hidden>
+        <div class="leitura-aviso" id="avisoHttps" hidden>
             <i class="fa-solid fa-lock" id="avisoHttpsIcone"></i>
-            <div class="prod-aviso-corpo">
+            <div class="leitura-aviso-corpo">
                 <strong id="avisoHttpsTitulo"></strong>
                 <span id="avisoHttpsTexto"></span>
-                <a href="#" id="avisoHttpsLink" class="prod-aviso-link"></a>
+                <a href="#" id="avisoHttpsLink" class="leitura-aviso-link"></a>
             </div>
         </div>
 
-        <!-- Area do leitor de QR -->
-        <div class="prod-scanner" id="scannerBox" hidden>
+        <div class="leitura-scanner" id="scannerBox" hidden>
             <div id="qrReader"></div>
-            <button type="button" class="prod-btn-cancel" id="btnFecharCamera">
+            <button type="button" class="leitura-fechar" id="btnFecharCamera">
                 <i class="fa-solid fa-xmark"></i> Fechar câmera
             </button>
         </div>
 
-        <p class="prod-hint" id="dicaEntrada">
-            Aponte o leitor para o código e ele registra sozinho.
-        </p>
-    </div>
+        <p class="leitura-dica" id="dicaEntrada">Pode bipar ou digitar o código.</p>
+    </section>
     {% endif %}
 
+    {% if reset_segundos %}
+    <div class="barra-reset" id="barraReset">
+        <span class="barra-reset-texto">
+            <i class="fa-solid fa-rotate-left"></i>
+            A tela volta ao início em <strong id="resetContador">{{ reset_segundos }}</strong>s
+        </span>
+        <button type="button" class="botao-limpar" id="btnLimpar">
+            <i class="fa-solid fa-user-group"></i> PRÓXIMO OPERADOR — LIMPAR TELA
+        </button>
+    </div>
+    {% endif %}
 </div>
 
 <script src="{% static 'js/html5-qrcode.min.js' %}"></script>
@@ -261,78 +312,49 @@
     var leitor = null;
     var enviando = false;
 
-    var DICA_PADRAO = 'Aponte o leitor para o código e ele registra sozinho.';
-
-    // No celular nao forcamos o foco: reabriria o teclado virtual a cada toque.
+    var DICA_PADRAO = 'Pode bipar ou digitar o código.';
     var ehToque = window.matchMedia('(pointer: coarse)').matches;
 
     function focarCampo() {
         if (!ehToque && campo && document.activeElement !== campo) campo.focus();
     }
 
-    // O foco fica sempre no campo de leitura: o operador bipa e o ciclo
-    // inteiro acontece sem mouse. (A etapa de quantidade foi removida desta
-    // tela — o 2º bip libera o setor direto.)
     focarCampo();
     document.addEventListener('click', function (e) {
         var t = e.target.tagName;
         if (t !== 'A' && t !== 'BUTTON' && t !== 'INPUT' && t !== 'SUMMARY') focarCampo();
     });
 
-    // ------------------------------------------------------------------
     // ENVIO AUTOMATICO ADAPTATIVO
-    //
-    // O leitor de codigo de barras "digita" o codigo como se fosse teclado,
-    // mas numa rajada muito rapida (~5-30ms entre caracteres). Uma pessoa
-    // digita bem mais devagar (~200-600ms).
-    //
-    // Um timer FIXO nao serve: com 400ms, quem digita a mao e enviado no meio
-    // do codigo (bug relatado no galpao — o operador nao conseguia terminar).
-    //
-    // Aqui medimos o intervalo entre as teclas e escolhemos a espera:
-    //   veio de leitor -> 150ms de silencio ja envia (rapido como antes)
-    //   digitacao humana -> 4s de silencio, ou o Enter (sem cortar nada)
-    // ------------------------------------------------------------------
-    var MIN_CHARS = 3;            // codigo mais curto aceito (ex.: J01)
-    var GAP_LEITOR = 120;         // ms: acima disso nao e leitor, e pessoa
-    var ESPERA_LEITOR = 150;      // ms de silencio apos a rajada do leitor
-    var ESPERA_HUMANO = 4000;     // ms de silencio para digitacao manual
-    var PAUSA_LONGA = 2000;       // pausa que reinicia a medicao
+    // Leitor de codigo "digita" numa rajada (~5-30ms entre caracteres);
+    // pessoa digita devagar (~200-600ms). Medimos o intervalo medio e
+    // escolhemos a espera: leitor 150ms, humano 4s (ou Enter).
+    var MIN_CHARS = 3;
+    var GAP_LEITOR = 120;
+    var ESPERA_LEITOR = 150;
+    var ESPERA_HUMANO = 4000;
+    var PAUSA_LONGA = 2000;
 
     var timer = null;
     var ultimaTecla = 0;
     var somaGaps = 0;
     var nGaps = 0;
 
-    function reiniciarMedicao() {
-        ultimaTecla = 0;
-        somaGaps = 0;
-        nGaps = 0;
-    }
+    function reiniciarMedicao() { ultimaTecla = 0; somaGaps = 0; nGaps = 0; }
 
     if (campo) {
         campo.addEventListener('input', function () {
             var agora = Date.now();
-
-            // Mede o intervalo desde a tecla anterior. Pausas longas
-            // (ex.: operador pensando) reiniciam a medicao: e uma nova
-            // digitacao, nao continuacao da rajada do leitor.
             if (ultimaTecla) {
                 var gap = agora - ultimaTecla;
-                if (gap > PAUSA_LONGA) {
-                    somaGaps = 0;
-                    nGaps = 0;
-                } else {
-                    somaGaps += gap;
-                    nGaps += 1;
-                }
+                if (gap > PAUSA_LONGA) { somaGaps = 0; nGaps = 0; }
+                else { somaGaps += gap; nGaps += 1; }
             }
             ultimaTecla = agora;
 
             clearTimeout(timer);
             if (campo.value.trim().length < MIN_CHARS) return;
 
-            // Media dos intervalos: abaixo do limite = rajada de leitor
             var media = nGaps > 0 ? somaGaps / nGaps : 9999;
             var veioDeLeitor = nGaps >= 3 && media <= GAP_LEITOR;
 
@@ -341,7 +363,6 @@
             }, veioDeLeitor ? ESPERA_LEITOR : ESPERA_HUMANO);
         });
 
-        // Enter envia na hora, sem esperar (digitacao manual)
         campo.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
@@ -359,10 +380,7 @@
         form.submit();
     }
 
-    // CÂMERA - o navegador só libera a câmera em contexto seguro.
-    // "Seguro" = HTTPS com certificado VÁLIDO. Aceitar o aviso de certificado
-    // inválido NÃO basta: window.isSecureContext continua false. Em HTTP puro
-    // o navegador nem expõe navigator.mediaDevices.
+    // CÂMERA — só em contexto seguro (HTTPS com certificado válido).
     var contextoOk = window.isSecureContext === true;
     var temApi = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     var avisoHttps = document.getElementById('avisoHttps');
@@ -377,36 +395,22 @@
         var aIcone = document.getElementById('avisoHttpsIcone');
 
         if (!ehHttps) {
-            // Está em HTTP puro: basta trocar para HTTPS.
             if (aTitulo) aTitulo.textContent = 'Para usar a câmera, abra em conexão segura';
-            if (aTexto) aTexto.textContent =
-                'O navegador só libera a câmera em HTTPS. Você está acessando por HTTP.';
+            if (aTexto) aTexto.textContent = 'O navegador só libera a câmera em HTTPS. Você está acessando por HTTP.';
             if (aLink) {
-                // Só o hostname: a porta do HTTP (80 ou 8000) não tem TLS.
-                // https://host:8000 daria erro de conexão — o HTTPS é na 443.
-                aLink.href = 'https://' + window.location.hostname
-                           + window.location.pathname;
+                aLink.href = 'https://' + window.location.hostname + window.location.pathname;
                 aLink.textContent = 'Abrir versão segura (HTTPS)';
             }
         } else if (!temApi) {
-            // HTTPS válido, mas o navegador é antigo e não expõe a API.
             if (aIcone) aIcone.className = 'fa-solid fa-circle-info';
             if (aTitulo) aTitulo.textContent = 'Este navegador não abre a câmera';
-            if (aTexto) aTexto.textContent =
-                'A conexão está segura, mas o navegador não tem o leitor de '
-                + 'câmera. Use o leitor USB ou digite o código.';
+            if (aTexto) aTexto.textContent = 'Use o leitor USB ou digite o código.';
             if (aLink) aLink.hidden = true;
         } else {
-            // Já está em HTTPS, mas o aparelho não confia no certificado.
             if (aIcone) aIcone.className = 'fa-solid fa-triangle-exclamation';
             if (aTitulo) aTitulo.textContent = 'Certificado não instalado neste aparelho';
-            if (aTexto) aTexto.textContent =
-                'Aceitar o aviso do navegador não libera a câmera. '
-                + 'Instale o certificado da Casanova (leva 1 minuto).'
-            if (aLink) {
-                aLink.href = '/certificado/';
-                aLink.textContent = 'Ver como instalar';
-            }
+            if (aTexto) aTexto.textContent = 'Aceitar o aviso do navegador não libera a câmera. Instale o certificado da Casanova.';
+            if (aLink) { aLink.href = '/certificado/'; aLink.textContent = 'Ver como instalar'; }
         }
         avisoHttps.hidden = false;
     }
@@ -443,16 +447,13 @@
             leitor.start(
                 { facingMode: 'environment' },
                 { fps: 10, qrbox: { width: 250, height: 250 } },
-                function (texto) {
-                    if (campo) campo.value = texto;
-                    submeter();
-                },
+                function (texto) { if (campo) campo.value = texto; submeter(); },
                 function () { /* erros de frame: ignorar */ }
             ).catch(function (err) {
                 var msg = String(err && err.message ? err.message : err);
                 if (dica) {
                     dica.textContent = /permission|denied|NotAllowed/i.test(msg)
-                        ? 'Permissão da câmera negada. Autorize o acesso ou digite o código.'
+                        ? 'Permissão da câmera negada. Autorize ou digite o código.'
                         : 'Não foi possível abrir a câmera. Digite o código.';
                 }
                 pararCamera();
@@ -463,417 +464,434 @@
     }
 
     if (btnFechar) btnFechar.addEventListener('click', fecharCamera);
+
+    // ---- tela de quantidade: + / - (o operador trabalha com luvas) --------
+    var campoQtd = document.getElementById('campoQtd');
+    var btnMais = document.getElementById('btnMais');
+    var btnMenos = document.getElementById('btnMenos');
+
+    function ajustar(delta) {
+        if (!campoQtd) return;
+        var v = parseInt(campoQtd.value || '1', 10);
+        if (isNaN(v)) v = 1;
+        v = Math.max(1, v + delta);
+        campoQtd.value = v;
+        campoQtd.focus();
+    }
+    if (btnMais) btnMais.addEventListener('click', function () { ajustar(1); });
+    if (btnMenos) btnMenos.addEventListener('click', function () { ajustar(-1); });
+
+    // ---- volta ao início sozinha (7 mesários no MESMO login/PC) ----------
+    var raiz = document.querySelector('.prod[data-reset]');
+    var contador = document.getElementById('resetContador');
+    var btnLimpar = document.getElementById('btnLimpar');
+    var URL_LIMPA = "{{ url_limpa }}";
+    var restante = raiz ? (parseInt(raiz.dataset.reset, 10) || 0) : 0;
+    var timerReset = null;
+
+    function pararReset() {
+        if (timerReset) { clearInterval(timerReset); timerReset = null; }
+    }
+
+    function limparTela() {
+        pararReset();
+        window.location.href = URL_LIMPA;
+    }
+
+    if (restante > 0) {
+        if (contador) contador.textContent = restante;
+        timerReset = setInterval(function () {
+            restante -= 1;
+            if (contador) contador.textContent = Math.max(restante, 0);
+            if (restante <= 0) limparTela();
+        }, 1000);
+        // Se alguém começou a bipar/digitar, não apaga o que ele escreveu.
+        if (campo) campo.addEventListener('input', pararReset);
+    }
+    if (btnLimpar) btnLimpar.addEventListener('click', limparTela);
 })();
+
 </script>
 
 <style>
 /* ==========================================================================
-   TELA DE PRODUCAO — operador de chao de fabrica (PC + celular)
-   Alvos grandes, alto contraste, ciclo completo sem mouse.
+   TELA DE PRODUÇÃO — leitura no chão de fábrica
+   Tipografia grande, contraste alto, mensagens curtas em CAIXA ALTA.
    ========================================================================== */
-.prod-wrap {
-    max-width: 620px;
-    margin: 0 auto;
-    padding: 16px 16px 40px;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
+.prod {
+    --prod-fs-status: clamp(2rem, 4.4vw, 3rem);
+    --prod-fs-titulo: clamp(1.5rem, 3.2vw, 2.3rem);
+    --prod-fs-corpo: clamp(1.05rem, 1.9vw, 1.4rem);
+    --prod-fs-dica: clamp(.95rem, 1.5vw, 1.15rem);
+    display: flex; flex-direction: column; gap: 16px;
+    padding: 18px clamp(14px, 2.4vw, 34px) 40px;
+    max-width: 1600px; margin: 0 auto; width: 100%;
 }
 
-/* ---- Cabecalho ---- */
-.prod-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+/* ---------- Topo ---------- */
+.prod-topo {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap;
 }
-.prod-title {
-    font-size: 1.2rem;
-    font-weight: 700;
-    color: var(--cv-text);
+.prod-topo-titulos { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.prod-marca {
+    font-size: .82rem; font-weight: 800; letter-spacing: .22em;
+    color: var(--cv-text-muted); text-transform: uppercase;
 }
-.prod-user {
-    display: block;
-    font-size: 0.78rem;
-    color: var(--cv-text-muted);
-    margin-top: 2px;
+.prod-setor-bloco {
+    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
 }
-.prod-setor-chip {
-    display: inline-block;
-    margin-left: 6px;
-    padding: 2px 9px;
-    border-radius: 999px;
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.3px;
-    text-transform: uppercase;
-    color: var(--cv-blue);
-    background: var(--cv-blue-soft);
-    border: 1px solid var(--cv-blue-ring);
+.prod-setor-rotulo {
+    font-size: .78rem; font-weight: 700; letter-spacing: .14em;
+    color: var(--cv-text-muted); text-transform: uppercase;
 }
-.prod-back {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--cv-surface-2);
-    border: 1px solid var(--cv-line);
-    color: var(--cv-text-muted);
-    text-decoration: none;
-    flex-shrink: 0;
-    transition: all var(--cv-dur) var(--cv-ease);
+.prod-setor-nome {
+    font-size: var(--prod-fs-titulo); font-weight: 800;
+    color: rgb(var(--cv-brand-rgb)); letter-spacing: .04em; text-transform: uppercase;
+    line-height: 1.1;
 }
-.prod-back:hover { color: var(--cv-blue); border-color: var(--cv-blue); }
-
-/* ---- Mensagem principal ---- */
-.prod-msg {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 18px 20px;
-    border-radius: var(--cv-radius);
-    border: 1px solid var(--cv-line);
-    background: var(--cv-surface);
-    box-shadow: var(--cv-shadow-sm);
+.prod-topo-direita { display: flex; align-items: center; gap: 14px; }
+.prod-usuario {
+    font-size: var(--prod-fs-dica); font-weight: 600;
+    color: var(--cv-text-muted); white-space: nowrap;
 }
-.prod-msg i { font-size: 2.1rem; flex-shrink: 0; }
-.prod-msg strong { display: block; font-size: 1.12rem; color: var(--cv-text); }
-.prod-msg span { font-size: 0.88rem; color: var(--cv-text-muted); line-height: 1.4; }
-
-.prod-msg-ok      { border-left: 5px solid #16a34a; }
-.prod-msg-ok i    { color: #16a34a; }
-.prod-msg-erro    { border-left: 5px solid #dc2626; }
-.prod-msg-erro i  { color: #dc2626; }
-.prod-msg-vidro   { border-left: 5px solid #d97706; }
-.prod-msg-vidro i { color: #d97706; }
-.prod-msg-idle    { border-left: 5px solid var(--cv-text-faint); }
-.prod-msg-idle i  { color: var(--cv-text-faint); }
-
-.prod-vidro-btns { display: flex; gap: 10px; margin-top: 12px; }
-
-/* ---- Botões de mesa (grid responsivo) ---- */
-.prod-mesa-btns {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
-    gap: 8px;
-    margin-top: 12px;
-}
-
-.prod-btn-mesa {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 50px;
-    padding: 0 16px;
-    border-radius: var(--cv-radius);
-    font-size: 0.95rem;
-    font-weight: 600;
-    border: 2px solid var(--cv-line);
-    background: var(--cv-surface);
-    color: var(--cv-text);
-    text-decoration: none;
-    cursor: pointer;
-    transition: all var(--cv-dur) var(--cv-ease);
-}
-.prod-btn-mesa:hover {
-    border-color: var(--cv-blue);
-    background: var(--cv-blue-soft);
-    color: var(--cv-blue);
-    transform: translateY(-1px);
-    box-shadow: var(--cv-shadow-sm);
-}
-.prod-btn-mesa:active {
-    transform: translateY(0);
-}
-
-/* ---- Passos numerados ---- */
-.prod-step,
-.prod-scan {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 18px;
-    border-radius: var(--cv-radius);
-    background: var(--cv-surface);
-    border: 1px solid var(--cv-line);
-    box-shadow: var(--cv-shadow-sm);
-}
-.prod-step { border-color: var(--cv-blue-ring); box-shadow: var(--cv-shadow-md); }
-.prod-scan-muted { opacity: 0.5; }
-
-.prod-step-head,
-.prod-scan-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 1rem;
-    color: var(--cv-text);
-}
-.prod-step-head strong,
-.prod-scan-head strong { font-weight: 700; }
-
-.prod-step-num {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    flex-shrink: 0;
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: #ffffff;
-    background: var(--cv-blue);
-}
-.prod-step-num-off { background: var(--cv-text-faint); }
-
-.prod-step-sub {
-    display: block;
-    font-size: 0.78rem;
-    font-weight: 500;
-    color: var(--cv-text-muted);
-    margin-top: 2px;
-}
-
-/* ---- Botoes grandes (dedo, nao mouse) ---- */
-.prod-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 54px;
-    padding: 0 24px;
-    border-radius: var(--cv-radius);
-    font-size: 1.05rem;
-    font-weight: 600;
-    border: 1px solid transparent;
-    text-decoration: none;
-    cursor: pointer;
-}
-.prod-btn-sim { background: #16a34a; color: #fff; }
-.prod-btn-nao { background: var(--cv-surface-2); color: var(--cv-text); border-color: var(--cv-line-strong); }
-
-/* ---- Campos de entrada ---- */
-.prod-input-group {
-    display: flex;
-    gap: 8px;
-    align-items: stretch;
-}
-.prod-input {
-    flex: 1;
-    min-width: 0;
-    min-height: 64px;
-    padding: 0 18px;
-    font-size: 1.15rem;
-    font-weight: 600;
-    text-align: center;
-    letter-spacing: 1px;
-    border-radius: var(--cv-radius);
-    border: 2px solid var(--cv-line-strong);
-    background: var(--cv-surface);
-    color: var(--cv-text);
-    outline: none;
-    transition: border-color var(--cv-dur) var(--cv-ease), box-shadow var(--cv-dur) var(--cv-ease);
-}
-.prod-input:focus {
-    border-color: var(--cv-blue);
-    box-shadow: 0 0 0 4px var(--cv-blue-ring);
-}
-.prod-input::placeholder { font-weight: 400; letter-spacing: 0; color: var(--cv-text-faint); }
-
-.prod-btn-go {
-    width: 72px;
-    min-height: 64px;
-    border-radius: var(--cv-radius);
-    border: none;
-    background: var(--cv-blue);
-    color: #fff;
-    font-size: 1.3rem;
-    cursor: pointer;
-    flex-shrink: 0;
+.prod-inicio {
+    width: 52px; height: 52px; border-radius: 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--cv-surface-2); border: 1px solid var(--cv-line);
+    color: var(--cv-text); font-size: 1.15rem; text-decoration: none;
     transition: background var(--cv-dur) var(--cv-ease);
 }
-.prod-btn-go:hover { background: var(--cv-blue-dark); }
-.prod-btn-go:active { transform: translateY(1px); }
+.prod-inicio:hover { background: rgba(var(--cv-brand-rgb), .1); color: rgb(var(--cv-brand-rgb)); }
 
-/* ---- Quantidade produzida ---- */
-.prod-form-qtd { display: flex; flex-direction: column; gap: 12px; }
+/* ---------- Alerta / estado ---------- */
+.alerta {
+    display: flex; align-items: center; gap: clamp(14px, 2vw, 26px);
+    padding: clamp(16px, 2.2vw, 30px) clamp(18px, 2.4vw, 34px);
+    border-radius: 18px; border-left: 12px solid transparent;
+    box-shadow: var(--cv-shadow-md); background: var(--cv-surface);
+    animation: alertaEntra .25s var(--cv-ease-out);
+}
+@keyframes alertaEntra { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 
-.prod-qtd-row {
-    display: flex;
-    align-items: stretch;
-    gap: 8px;
+.alerta-icone {
+    flex: 0 0 auto;
+    width: clamp(56px, 6vw, 84px); height: clamp(56px, 6vw, 84px);
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: clamp(1.6rem, 3vw, 2.5rem);
 }
-.prod-qtd-step {
-    width: 64px;
-    min-height: 68px;
-    flex-shrink: 0;
-    border-radius: var(--cv-radius);
-    border: 2px solid var(--cv-line-strong);
-    background: var(--cv-surface-2);
-    color: var(--cv-text);
-    font-size: 1.2rem;
-    cursor: pointer;
-    transition: all var(--cv-dur) var(--cv-ease);
+.alerta-corpo { min-width: 0; flex: 1 1 auto; }
+.alerta-etiqueta {
+    font-size: clamp(.78rem, 1.2vw, .95rem); font-weight: 800;
+    letter-spacing: .2em; text-transform: uppercase; margin-bottom: 4px;
 }
-.prod-qtd-step:hover { border-color: var(--cv-blue); color: var(--cv-blue); }
-.prod-qtd-step:active { transform: translateY(1px); }
-
-.prod-input-qtd {
-    min-height: 68px;
-    font-size: 1.7rem;
-    font-weight: 700;
-    border-color: #16a34a;
+.alerta-titulo {
+    font-size: var(--prod-fs-titulo); font-weight: 800;
+    line-height: 1.15; color: var(--cv-text); word-break: break-word;
 }
-.prod-input-qtd:focus {
-    border-color: #16a34a;
-    box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.16);
+.alerta-detalhe {
+    font-size: var(--prod-fs-corpo); font-weight: 600;
+    color: var(--cv-text); margin-top: 6px; line-height: 1.35;
 }
-
-.prod-btn-confirmar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    width: 100%;
-    min-height: 62px;
-    border: none;
-    border-radius: var(--cv-radius);
-    background: #16a34a;
-    color: #fff;
-    font-size: 1.1rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: filter var(--cv-dur) var(--cv-ease);
+.alerta-detalhe strong { font-weight: 800; }
+.alerta-dica {
+    font-size: var(--prod-fs-dica); color: var(--cv-text-muted);
+    margin-top: 8px; font-weight: 500; line-height: 1.4;
 }
-.prod-btn-confirmar:hover { filter: brightness(1.06); }
-.prod-btn-confirmar:active { transform: translateY(1px); }
-
-/* ---- Observacao / B.O. (colapsada) ---- */
-.prod-details {
-    border-top: 1px dashed var(--cv-line-strong);
-    padding-top: 10px;
+.alerta-numero {
+    flex: 0 0 auto; text-align: center; padding-left: 6px;
+    display: flex; flex-direction: column; align-items: center;
 }
-.prod-details summary {
-    cursor: pointer;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--cv-text-muted);
-    list-style: none;
-    padding: 6px 0;
+.alerta-numero span {
+    font-size: clamp(2.6rem, 6vw, 4.4rem); font-weight: 800; line-height: .95;
 }
-.prod-details summary::-webkit-details-marker { display: none; }
-.prod-details summary i { color: #d97706; margin-right: 4px; }
-.prod-details[open] summary { margin-bottom: 8px; }
-.prod-input-obs {
-    text-align: left;
-    font-weight: 400;
-    font-size: 0.95rem;
-    min-height: 54px;
+.alerta-numero small {
+    font-size: .78rem; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--cv-text-muted);
 }
 
-/* ---- Botao da camera ---- */
-.prod-btn-camera {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    min-height: 56px;
-    width: 100%;
-    border-radius: var(--cv-radius);
-    border: 2px dashed var(--cv-line-strong);
-    background: var(--cv-surface-2);
-    color: var(--cv-text);
-    font-size: 1.02rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--cv-dur) var(--cv-ease);
-}
-.prod-btn-camera:hover { border-color: var(--cv-blue); color: var(--cv-blue); }
-.prod-btn-camera:active { background: var(--cv-blue-soft); }
+.alerta-ok { border-left-color: #16a34a; background: linear-gradient(180deg, rgba(22,163,74,.07), transparent 70%); }
+.alerta-ok .alerta-icone { background: rgba(22,163,74,.14); color: #15803d; }
+.alerta-ok .alerta-etiqueta, .alerta-ok .alerta-titulo { color: #15803d; }
+.alerta-ok .alerta-numero span { color: #15803d; }
 
-/* ---- Aviso: camera bloqueada pelo navegador ---- */
-.prod-aviso-https {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 14px 16px;
-    border-radius: var(--cv-radius);
-    background: var(--cv-surface);
-    border: 1px solid var(--cv-line);
-    border-left: 5px solid #ea580c;
+.alerta-iniciado { border-left-color: #0b3882; background: linear-gradient(180deg, rgba(11,56,130,.07), transparent 70%); }
+.alerta-iniciado .alerta-icone { background: rgba(11,56,130,.12); color: rgb(var(--cv-brand-rgb)); }
+.alerta-iniciado .alerta-etiqueta, .alerta-iniciado .alerta-titulo { color: rgb(var(--cv-brand-rgb)); }
+
+.alerta-erro { border-left-color: #dc2626; background: linear-gradient(180deg, rgba(220,38,38,.07), transparent 70%); }
+.alerta-erro .alerta-icone { background: rgba(220,38,38,.13); color: #b91c1c; }
+.alerta-erro .alerta-etiqueta, .alerta-erro .alerta-titulo { color: #b91c1c; }
+
+.alerta-pergunta { border-left-color: #d97706; background: linear-gradient(180deg, rgba(217,119,6,.08), transparent 70%); }
+.alerta-pergunta .alerta-icone { background: rgba(217,119,6,.15); color: #b45309; }
+.alerta-pergunta .alerta-etiqueta, .alerta-pergunta .alerta-titulo { color: #b45309; }
+
+.alerta-ocioso { border-left-color: var(--cv-line-strong); }
+.alerta-ocioso .alerta-icone { background: rgba(var(--cv-brand-rgb), .08); color: rgb(var(--cv-brand-rgb)); }
+.alerta-ocioso .alerta-etiqueta { color: var(--cv-text-muted); }
+
+/* ---------- Escolhas grandes (mesa / vidro) ---------- */
+.escolhas {
+    display: grid; gap: clamp(10px, 1.4vw, 18px);
 }
-.prod-aviso-https > i {
-    color: #ea580c;
-    font-size: 1.4rem;
-    flex-shrink: 0;
-    margin-top: 2px;
+.escolhas-mesa { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.escolhas-vidro { grid-template-columns: 1fr 1fr; }
+
+.escolha {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; min-height: clamp(110px, 14vh, 170px);
+    border-radius: 16px; text-decoration: none; font-weight: 800;
+    border: 2px solid transparent; cursor: pointer;
+    transition: transform var(--cv-dur) var(--cv-ease), box-shadow var(--cv-dur) var(--cv-ease), filter var(--cv-dur) var(--cv-ease);
+    box-shadow: var(--cv-shadow-sm);
 }
-.prod-aviso-corpo { display: flex; flex-direction: column; gap: 4px; }
-.prod-aviso-corpo strong { font-size: 0.98rem; color: var(--cv-text); }
-.prod-aviso-corpo span {
-    font-size: 0.85rem;
-    color: var(--cv-text-muted);
-    line-height: 1.45;
+.escolha:hover { transform: translateY(-2px); box-shadow: var(--cv-shadow-lg); }
+.escolha:active { transform: translateY(0); }
+.escolha-num { font-size: clamp(2.4rem, 5vw, 3.6rem); line-height: 1; }
+.escolha-txt { font-size: clamp(.85rem, 1.4vw, 1.05rem); letter-spacing: .12em; text-transform: uppercase; }
+.escolha i { font-size: clamp(1.8rem, 3.4vw, 2.6rem); }
+
+.escolha-mesa { background: #0b3882; color: #fff; }
+.escolha-mesa:hover { color: #fff; filter: brightness(1.08); }
+.escolha-sim { background: #15803d; color: #fff; }
+.escolha-sim:hover { color: #fff; filter: brightness(1.08); }
+.escolha-nao { background: #b91c1c; color: #fff; }
+.escolha-nao:hover { color: #fff; filter: brightness(1.08); }
+
+/* ---------- Resumo da OP (etiqueta) ---------- */
+.resumo-op {
+    display: grid; gap: 0;
+    border: 1px solid var(--cv-line); border-radius: 16px; overflow: hidden;
+    background: var(--cv-surface); box-shadow: var(--cv-shadow-sm);
 }
-.prod-aviso-link {
+.resumo-linha {
+    display: flex; align-items: baseline; gap: 16px;
+    padding: clamp(10px, 1.2vw, 14px) clamp(14px, 2vw, 22px);
+    border-bottom: 1px solid var(--cv-line);
+}
+.resumo-linha:last-child { border-bottom: 0; }
+.resumo-rotulo {
+    flex: 0 0 clamp(110px, 12vw, 170px);
+    font-size: clamp(.72rem, 1.1vw, .85rem); font-weight: 800;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--cv-text-muted);
+}
+.resumo-valor {
+    font-size: var(--prod-fs-corpo); font-weight: 700; color: var(--cv-text);
+    word-break: break-word;
+}
+
+/* ---------- Form de quantidade ---------- */
+.form-qtd {
+    display: flex; flex-direction: column; gap: 14px;
+    padding: clamp(16px, 2.2vw, 26px);
+    border: 1px solid var(--cv-line); border-radius: 16px;
+    background: var(--cv-surface); box-shadow: var(--cv-shadow-sm);
+}
+.qtd-rotulo {
+    font-size: clamp(.8rem, 1.2vw, .95rem); font-weight: 800;
+    letter-spacing: .18em; text-transform: uppercase; color: var(--cv-text-muted);
+}
+.qtd-controle {
+    display: flex; align-items: stretch; gap: 10px;
+}
+.qtd-passo {
+    flex: 0 0 auto; width: clamp(64px, 8vw, 96px);
+    border-radius: 14px; border: 2px solid var(--cv-line-strong);
+    background: var(--cv-surface-2); color: var(--cv-text);
+    font-size: clamp(1.3rem, 2.4vw, 1.8rem); cursor: pointer;
+}
+.qtd-passo:hover { border-color: rgb(var(--cv-brand-rgb)); color: rgb(var(--cv-brand-rgb)); }
+.qtd-campo {
+    flex: 1 1 auto; min-width: 0;
+    height: clamp(76px, 10vh, 104px);
+    text-align: center; font-size: clamp(2rem, 4.4vw, 3rem); font-weight: 800;
+    border: 2px solid var(--cv-line-strong); border-radius: 14px;
+    background: var(--cv-surface); color: var(--cv-text);
+    font-variant-numeric: tabular-nums;
+}
+.qtd-campo:focus {
+    outline: none; border-color: rgb(var(--cv-brand-rgb));
+    box-shadow: 0 0 0 4px rgba(var(--cv-brand-rgb), .15);
+}
+.qtd-obs {
+    height: clamp(46px, 5vh, 56px); padding: 0 16px;
+    border: 1px solid var(--cv-line-strong); border-radius: 12px;
+    background: var(--cv-surface); color: var(--cv-text); font-size: var(--prod-fs-dica);
+}
+.botao-gigante {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    min-height: clamp(64px, 8vh, 88px);
+    border: 0; border-radius: 14px; cursor: pointer;
+    font-size: clamp(1.05rem, 2vw, 1.4rem); font-weight: 800;
+    letter-spacing: .06em; text-transform: uppercase;
+    transition: filter var(--cv-dur) var(--cv-ease), transform var(--cv-dur) var(--cv-ease);
+}
+.botao-confirmar { background: #0b3882; color: #fff; }
+.botao-confirmar:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+/* ---------- Área de leitura ---------- */
+.leitura {
+    display: flex; flex-direction: column; gap: 12px;
+    padding: clamp(16px, 2.2vw, 26px);
+    border: 2px dashed rgba(var(--cv-brand-rgb), .35);
+    border-radius: 18px; background: rgba(var(--cv-brand-rgb), .035);
+}
+.leitura-rotulo {
+    display: flex; align-items: center; gap: 10px;
+    font-size: clamp(.8rem, 1.2vw, .95rem); font-weight: 800;
+    letter-spacing: .18em; text-transform: uppercase; color: rgb(var(--cv-brand-rgb));
+}
+.leitura-campo-linha { display: flex; gap: 10px; }
+.leitura-campo {
+    flex: 1 1 auto; min-width: 0;
+    height: clamp(72px, 9vh, 96px);
+    padding: 0 22px;
+    font-size: clamp(1.35rem, 2.6vw, 1.9rem); font-weight: 700;
+    letter-spacing: .02em;
+    border: 2px solid var(--cv-line-strong); border-radius: 14px;
+    background: var(--cv-surface); color: var(--cv-text);
+}
+.leitura-campo::placeholder { font-weight: 500; color: var(--cv-text-faint); letter-spacing: 0; }
+.leitura-campo:focus {
+    outline: none; border-color: rgb(var(--cv-brand-rgb));
+    box-shadow: 0 0 0 4px rgba(var(--cv-brand-rgb), .16);
+}
+.leitura-botao {
+    flex: 0 0 auto; width: clamp(72px, 9vh, 96px);
+    border: 0; border-radius: 14px; cursor: pointer;
+    background: #0b3882; color: #fff; font-size: 1.5rem;
+}
+.leitura-botao:hover { filter: brightness(1.1); }
+.leitura-dica {
+    font-size: var(--prod-fs-dica); color: var(--cv-text-muted); font-weight: 500;
+}
+.leitura-camera {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
     align-self: flex-start;
-    margin-top: 8px;
-    padding: 10px 16px;
-    border-radius: 10px;
-    background: #ea580c;
-    color: #fff !important;
-    font-size: 0.9rem;
-    font-weight: 700;
-    text-decoration: none;
+    min-height: 54px; padding: 0 22px;
+    border-radius: 12px; border: 1px solid var(--cv-line-strong);
+    background: var(--cv-surface); color: var(--cv-text);
+    font-size: var(--prod-fs-dica); font-weight: 700; cursor: pointer;
 }
-.prod-aviso-link:hover { background: #c2410c; }
-
-/* ---- Leitor de QR ---- */
-.prod-scanner {
-    border-radius: var(--cv-radius);
-    overflow: hidden;
-    border: 2px solid var(--cv-blue);
-    background: #000;
+.leitura-camera:hover { border-color: rgb(var(--cv-brand-rgb)); color: rgb(var(--cv-brand-rgb)); }
+.leitura-aviso {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 14px 16px; border-radius: 12px;
+    background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412;
+    font-size: var(--prod-fs-dica);
 }
-#qrReader { width: 100%; }
-#qrReader video { width: 100% !important; height: auto !important; display: block; }
-.prod-btn-cancel {
-    width: 100%;
-    min-height: 52px;
-    border: none;
-    background: #dc2626;
-    color: #fff;
-    font-size: 1rem;
-    font-weight: 600;
-    cursor: pointer;
+.leitura-aviso-corpo { display: flex; flex-direction: column; gap: 2px; }
+.leitura-aviso-link { font-weight: 700; color: #9a3412; }
+.leitura-scanner {
+    display: flex; flex-direction: column; gap: 10px; align-items: center;
+    padding: 12px; border-radius: 14px; background: #0f172a;
+}
+.leitura-scanner #qrReader { width: 100%; max-width: 420px; }
+.leitura-fechar {
+    min-height: 46px; padding: 0 18px; border-radius: 10px; border: 0;
+    background: #f1f5f9; color: #1f2937; font-weight: 700; cursor: pointer;
 }
 
-.prod-hint {
-    margin: 0;
-    font-size: 0.82rem;
+
+/* ---------- Carimbo da última leitura ---------- */
+.prod-carimbo {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-size: clamp(.8rem, 1.2vw, .95rem); font-weight: 600;
     color: var(--cv-text-muted);
-    text-align: center;
-    line-height: 1.4;
+    padding: 0 4px;
+}
+.prod-carimbo strong { color: var(--cv-text); font-weight: 800; }
+.prod-carimbo-sep { opacity: .5; }
+
+/* ---------- Painel das 7 mesas ---------- */
+.painel {
+    display: flex; flex-direction: column; gap: 10px;
+    padding: clamp(12px, 1.6vw, 18px);
+    border: 1px solid var(--cv-line); border-radius: 16px;
+    background: var(--cv-surface); box-shadow: var(--cv-shadow-sm);
+}
+.painel-topo { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.painel-titulo {
+    font-size: clamp(.8rem, 1.2vw, .95rem); font-weight: 800;
+    letter-spacing: .16em; text-transform: uppercase; color: rgb(var(--cv-brand-rgb));
+}
+.painel-ajuda { font-size: clamp(.78rem, 1.1vw, .9rem); color: var(--cv-text-muted); font-weight: 500; }
+.painel-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+
+.mesa-card {
+    border-radius: 12px; padding: 10px 8px; text-align: center;
+    border: 2px solid transparent; min-width: 0;
+    display: flex; flex-direction: column; gap: 2px; align-items: center;
+}
+.mesa-ocupada { background: rgba(11,56,130,.08); border-color: rgba(11,56,130,.35); }
+.mesa-livre { background: var(--cv-surface-2); border-color: var(--cv-line); }
+.mesa-num {
+    font-size: clamp(.62rem, .95vw, .74rem); font-weight: 800;
+    letter-spacing: .1em; color: var(--cv-text-muted); text-transform: uppercase;
+}
+.mesa-op {
+    font-size: clamp(.85rem, 1.4vw, 1.1rem); font-weight: 800;
+    color: rgb(var(--cv-brand-rgb)); line-height: 1.1;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+}
+.mesa-sub {
+    font-size: clamp(.66rem, 1vw, .78rem); color: var(--cv-text-muted); font-weight: 600;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+}
+.mesa-tempo { font-size: clamp(.62rem, .95vw, .72rem); color: var(--cv-text-faint); font-weight: 600; }
+.mesa-vazia {
+    font-size: clamp(.7rem, 1.1vw, .82rem); font-weight: 800;
+    color: var(--cv-text-faint); letter-spacing: .08em; padding: 6px 0;
 }
 
-/* ---- Celular: alvos maiores ---- */
-@media (max-width: 575.98px) {
-    .prod-wrap { padding: 12px 12px 32px; gap: 14px; }
-    .prod-input { min-height: 68px; font-size: 1.1rem; }
-    .prod-btn-go { min-height: 68px; width: 64px; }
-    .prod-qtd-step { width: 60px; min-height: 72px; }
-    .prod-input-qtd { min-height: 72px; font-size: 1.8rem; }
-    .prod-btn-confirmar { min-height: 66px; }
-    .prod-input-obs { min-height: 56px; }
-    .prod-msg { padding: 16px; gap: 12px; }
-    .prod-msg i { font-size: 1.85rem; }
-    .prod-msg strong { font-size: 1.02rem; }
-    .prod-btn { min-height: 56px; flex: 1; }
-    .prod-step, .prod-scan { padding: 15px; }
+/* ---------- Barra de reset ---------- */
+.barra-reset {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap; margin-top: 4px;
+}
+.barra-reset-texto {
+    font-size: clamp(.85rem, 1.3vw, 1rem); font-weight: 600; color: var(--cv-text-muted);
+}
+.barra-reset-texto strong { color: rgb(var(--cv-brand-rgb)); font-weight: 800; }
+.botao-limpar {
+    display: inline-flex; align-items: center; gap: 10px;
+    min-height: 56px; padding: 0 24px; border-radius: 12px;
+    border: 1px solid var(--cv-line-strong); background: var(--cv-surface);
+    color: var(--cv-text); font-size: clamp(.85rem, 1.3vw, 1rem);
+    font-weight: 800; letter-spacing: .04em; cursor: pointer;
+}
+.botao-limpar:hover { border-color: rgb(var(--cv-brand-rgb)); color: rgb(var(--cv-brand-rgb)); }
+
+@media (max-width: 900px) {
+    .painel-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+    .painel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .barra-reset { flex-direction: column; align-items: stretch; }
+    .botao-limpar { justify-content: center; }
+}
+
+/* ---------- Tema escuro ---------- */
+[data-bs-theme="dark"] .alerta { background: #1b1f27; }
+[data-bs-theme="dark"] .alerta-titulo,
+[data-bs-theme="dark"] .alerta-detalhe,
+[data-bs-theme="dark"] .resumo-valor { color: #e6edf3; }
+[data-bs-theme="dark"] .resumo-op,
+[data-bs-theme="dark"] .form-qtd,
+[data-bs-theme="dark"] .leitura-campo,
+[data-bs-theme="dark"] .qtd-campo { background: #161b22; border-color: #30363d; }
+[data-bs-theme="dark"] .leitura { background: rgba(var(--cv-brand-rgb), .14); }
+
+/* ---------- Telas pequenas: empilha ---------- */
+@media (max-width: 720px) {
+    .prod { padding: 12px 12px 28px; gap: 12px; }
+    .alerta { flex-direction: column; align-items: flex-start; }
+    .alerta-numero { align-self: flex-end; }
+    .escolhas-vidro { grid-template-columns: 1fr; }
+    .resumo-linha { flex-direction: column; gap: 2px; }
+    .resumo-rotulo { flex: none; }
+    .prod-usuario { display: none; }
 }
 </style>
 {% endblock %}

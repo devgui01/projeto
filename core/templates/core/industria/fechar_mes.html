@@ -1,0 +1,248 @@
+{% extends 'core/base.html' %}
+{% load static %}
+{% block content %}
+<div class="container-fluid px-4 py-3">
+    {% include 'core/partials/messages.html' %}
+    {% url 'lista_ordem_producao' as url_ops %}
+    {% include 'core/partials/page_header.html' with titulo="Fechar Mês" subtitulo="Gera o backup do período e depois limpa a produção. Nada é apagado antes do arquivo ser conferido." voltar_url=url_ops voltar_texto="Voltar às OPs" %}
+
+    <!-- Seletor do mês (evita fechar o mês errado) -->
+    <form method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+        <div>
+            <label class="form-label small fw-semibold mb-1">Mês que está sendo fechado</label>
+            <input type="month" name="mes" value="{{ mes_input }}" class="form-control form-control-sm" style="max-width: 200px;">
+        </div>
+        <button type="submit" class="btn btn-sm btn-outline-primary">
+            <i class="fa-solid fa-rotate me-1"></i> Atualizar prévia
+        </button>
+        <a href="{% url 'relatorio_mes_pdf' %}?mes={{ mes_input }}" target="_blank"
+           class="btn btn-sm btn-outline-danger"
+           title="Relatório completo do mês em PDF (não apaga nada)">
+            <i class="fa-solid fa-file-pdf me-1"></i> Relatório PDF do mês
+        </a>
+        {% if mes_em_andamento %}
+        <div class="alert alert-warning py-1 px-3 mb-0 small">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+            Este mês ainda está em andamento. O correto é fechar no <strong>último dia, às 18:00</strong>.
+        </div>
+        {% endif %}
+    </form>
+
+    <!-- Resumo do que vai acontecer -->
+    <div class="row g-3 mb-3">
+        <div class="col-12 col-lg-8">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-transparent fw-bold">
+                    <i class="fa-solid fa-calendar-days me-2 text-primary"></i>
+                    Período: {{ sel.inicio_periodo|date:"d/m/Y" }} a {{ sel.fim_periodo|date:"d/m/Y" }}
+                </div>
+                <div class="card-body">
+                    <div class="row text-center g-3">
+                        <div class="col-6 col-md-3">
+                            <div class="fw-bold fs-3 text-danger">{{ sel.qtd_ops_apagar }}</div>
+                            <div class="small text-muted text-uppercase">OPs serão arquivadas</div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="fw-bold fs-3 text-success">{{ sel.qtd_ops_manter_novas }}</div>
+                            <div class="small text-muted text-uppercase">OPs do mês seguinte</div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="fw-bold fs-3 text-warning">{{ sel.qtd_ops_manter_producao }}</div>
+                            <div class="small text-muted text-uppercase">Ainda em produção</div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="fw-bold fs-3">{{ sel.peso_arquivado|floatformat:1 }}</div>
+                            <div class="small text-muted text-uppercase">kg no backup</div>
+                        </div>
+                    </div>
+                    <div class="alert alert-light border py-2 mb-2 small">
+                        <i class="fa-solid fa-circle-info me-1 text-primary"></i>
+                        <strong>O arquivo leva todas as {{ sel.qtd_ops_apagar }} OPs:</strong>
+                        {{ sel.qtd_concluidas }} já concluídas no rastreio +
+                        {{ sel.qtd_sem_rastreio }} que nunca entraram no rastreio.
+                    </div>
+                    <hr>
+                    <div class="d-flex flex-wrap gap-3 small text-muted">
+                        <span><i class="fa-solid fa-route me-1"></i> {{ sel.qtd_rastreios }} rastreios</span>
+                        <span><i class="fa-solid fa-arrows-turn-to-dots me-1"></i> {{ sel.qtd_movimentacoes }} movimentações</span>
+                        <span><i class="fa-solid fa-ban me-1"></i> vai apagar tudo lançado ANTES de {{ sel.corte|date:"d/m/Y" }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-transparent fw-bold"><i class="fa-solid fa-folder-open me-2 text-primary"></i> Onde o backup é gravado</div>
+                <div class="card-body small">
+                    <p class="mb-2">
+                        <span class="d-block text-muted text-uppercase fw-bold" style="font-size:.7rem;">Pasta local (sempre)</span>
+                        <code style="word-break: break-all;">{{ pasta_local }}</code>
+                    </p>
+                    <p class="mb-0">
+                        <span class="d-block text-muted text-uppercase fw-bold" style="font-size:.7rem;">Rede — X:\SISTEMA CASANOVA</span>
+                        {% if rede_disponivel %}
+                        <code style="word-break: break-all;">{{ pasta_rede }}</code>
+                        <span class="badge bg-success bg-opacity-10 text-success ms-1">disponível</span>
+                        <span class="d-block text-muted mt-1" style="font-size:.72rem;">{{ rede_unc }}</span>
+                        {% else %}
+                        <code style="word-break: break-all;">{{ pasta_rede }}</code>
+                        <span class="badge bg-warning bg-opacity-10 text-warning ms-1">não encontrada</span>
+                        <span class="d-block text-muted mt-1">
+                            O backup será gravado só na pasta local. Monte a pasta de rede
+                            (X:\SISTEMA CASANOVA) nesta máquina para copiar automaticamente.
+                        </span>
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OPs que serão arquivadas -->
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-transparent fw-bold">
+            <i class="fa-solid fa-box-archive me-2 text-danger"></i> OPs que vão para o backup e saem do sistema
+            <span class="badge bg-danger bg-opacity-10 text-danger ms-1">{{ sel.qtd_ops_apagar }}</span>
+        </div>
+        <div class="card-body py-2 border-bottom bg-light small">
+            <i class="fa-solid fa-eye me-1"></i>
+            Isto é só uma <strong>prévia</strong> (as 40 primeiras). O arquivo Excel leva
+            <strong>todas as {{ sel.qtd_ops_apagar }} OPs</strong>.
+        </div>
+        <div class="card-body p-0" style="max-height: 260px; overflow:auto;">
+            <table class="table table-sm table-hover mb-0">
+                <thead class="table-light sticky-top">
+                    <tr>
+                        <th class="ps-3">OP</th>
+                        <th>Obra</th>
+                        <th>Cliente</th>
+                        <th>Esquadria</th>
+                        <th class="text-end">Peças</th>
+                        <th class="text-end pe-3">Peso</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for op in sel.ops_apagar|slice:":40" %}
+                    <tr>
+                        <td class="ps-3 fw-bold">{{ op.codigo_formatado|default:op.pk }}</td>
+                        <td>{{ op.obra.codigo|default:"—" }}</td>
+                        <td>{{ op.cliente|default:"—"|truncatechars:28 }}</td>
+                        <td>{{ op.codigo_esquadria|default:"—"|truncatechars:26 }}</td>
+                        <td class="text-end">{{ op.quantidade }}</td>
+                        <td class="text-end pe-3">{{ op.peso|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-4">Nenhuma OP para arquivar neste período.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if sel.qtd_ops_apagar > 40 %}
+        <div class="card-footer bg-transparent small text-muted">
+            Prévia das 40 primeiras de {{ sel.qtd_ops_apagar }}. As {{ sel.qtd_ops_apagar }}
+            vão para o arquivo — nenhuma fica de fora.
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- OPs mantidas por estarem em produção -->
+    {% if sel.ops_manter_producao %}
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-transparent fw-bold">
+            <i class="fa-solid fa-gears me-2 text-warning"></i> OPs que continuam (ainda em produção)
+        </div>
+        <div class="card-body py-2">
+            {% for r in sel.ops_manter_producao %}
+            <span class="badge bg-warning bg-opacity-10 text-warning fw-semibold me-2 mb-1">
+                OP {{ r.op_id }} · {{ r.setor_atual_nome }}
+            </span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Confirmação -->
+    <div class="card border-danger border-0 shadow-sm mb-4">
+        <div class="card-header bg-danger bg-opacity-10 text-danger fw-bold">
+            <i class="fa-solid fa-triangle-exclamation me-2"></i> Confirmação — digite a senha de fechamento
+        </div>
+        <div class="card-body">
+            <form method="post" class="row g-3 align-items-end" autocomplete="off"
+                  onsubmit="return confirm('CONFIRMAR o fechamento de {{ sel.referencia|date:"m/Y" }}?\n\n{{ sel.qtd_ops_apagar }} OPs serão APAGADAS do sistema depois de gravadas no backup.\n\nEssa ação não pode ser desfeita.');">
+                {% csrf_token %}
+                <input type="hidden" name="mes" value="{{ mes_input }}">
+                <div class="col-12 col-md-5">
+                    <label class="form-label fw-semibold">Senha de fechamento</label>
+                    <input type="password" name="senha" class="form-control" required autocomplete="new-password"
+                           placeholder="Digite a senha do fechamento">
+                </div>
+                <div class="col-12 col-md-7 d-flex gap-2">
+                    <button type="submit" class="btn btn-danger fw-bold">
+                        <i class="fa-solid fa-calendar-check me-1"></i> Fechar mês e limpar produção
+                    </button>
+                    <a href="{% url 'lista_ordem_producao' %}" class="btn btn-outline-secondary">Cancelar</a>
+                </div>
+                <div class="col-12">
+                    <div class="alert alert-warning py-2 mb-0 small">
+                        <strong>Ordem das operações:</strong> o sistema gera o Excel + JSON, confere o arquivo,
+                        copia para a pasta de rede (se disponível) e SÓ ENTÃO apaga as OPs do período.
+                        Se o backup falhar ou não puder ser conferido, <strong>nada é apagado</strong>.
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Histórico -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-transparent fw-bold">
+            <i class="fa-solid fa-clock-rotate-left me-2 text-primary"></i> Fechamentos anteriores
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Fechado em</th>
+                            <th>Período</th>
+                            <th>Arquivo</th>
+                            <th class="text-center">OPs</th>
+                            <th class="text-center">Rastreios</th>
+                            <th class="text-end">Peso</th>
+                            <th>Rede</th>
+                            <th class="text-end pe-3">Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for f in fechamentos %}
+                        <tr>
+                            <td class="ps-3 text-nowrap">{{ f.criado_em|date:"d/m/Y H:i" }}</td>
+                            <td class="text-nowrap">{{ f.periodo_inicio|date:"m/Y" }}</td>
+                            <td class="small">{{ f.arquivo_nome }}</td>
+                            <td class="text-center">{{ f.ops_apagadas }}</td>
+                            <td class="text-center">{{ f.rastreios_apagados }}</td>
+                            <td class="text-end">{{ f.peso_kg|floatformat:1 }} kg</td>
+                            <td>
+                                {% if f.arquivo_rede %}
+                                <span class="badge bg-success bg-opacity-10 text-success">copiado</span>
+                                {% else %}
+                                <span class="badge bg-secondary bg-opacity-10 text-secondary">só local</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-3">
+                                <a href="{% url 'baixar_backup' f.pk %}" class="btn btn-sm btn-outline-primary">
+                                    <i class="fa-solid fa-download me-1"></i> Baixar
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="8" class="text-center text-muted py-4">Nenhum fechamento realizado ainda.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

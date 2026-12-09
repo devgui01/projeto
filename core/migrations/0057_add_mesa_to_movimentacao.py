@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0054_remove_codigo_documento_descricao_final'),
+        ('core', '0056_obraop_data_lancamento'),
     ]
 
     operations = [

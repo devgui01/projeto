@@ -114,6 +114,13 @@ ROTINAS_PADRAO = [
         ('026', 'Painel Financeiro', 'painel_financeiro', 'ROTINA', 'FINANCEIRO'),
         ('027', 'Funcionários por Setor', 'funcionarios_por_setor', 'ROTINA', 'ADMINISTRADOR'),
         ('028', 'Mesas de Produção', 'mesas_producao', 'ROTINA', 'INDUSTRIA'),
+        # Etiqueta Vidro já era referenciada no menu (029) e existia só no banco
+        # de produção; sem cadastro aqui, um banco novo deixaria a tela
+        # acessível apenas para superusuário.
+        ('029', 'Etiqueta Vidro', 'etiqueta_vidro', 'ROTINA', 'INDUSTRIA'),
+    ('030', 'Veículos / Frota', 'lista_veiculos', 'ROTINA', 'INDUSTRIA'),
+    ('031', 'Etiqueta de Esquadria', 'etiqueta_esquadria', 'ROTINA', 'INDUSTRIA'),
+    ('032', 'Cronograma de Produção', 'cronograma_producao', 'ROTINA', 'INDUSTRIA'),
 ]
 
 # Rotinas descontinuadas — removidas do menu e da tela de permissões.
@@ -401,6 +408,70 @@ class Veiculo(models.Model):
         blank=True, null=True, verbose_name='Especificação Técnica'
     )
 
+    # --- Operação / frota ---
+    TIPO_CARROCERIA = [
+        ('BAU', 'Baú fechado'),
+        ('BAU_LONA', 'Baú lona/sider'),
+        ('GRADE_BAIXA', 'Grade baixa'),
+        ('PRANCHA', 'Prancha'),
+        ('TANQUE', 'Tanque'),
+        ('PORTA_CONTAINER', 'Porta-container'),
+        ('UTILITARIO', 'Utilitário'),
+        ('OUTRO', 'Outro'),
+    ]
+    PROPRIEDADE = [
+        ('FROTA', 'Frota própria'),
+        ('AGREGADO', 'Agregado'),
+        ('TERCEIRO', 'Terceiro / transportadora'),
+    ]
+    SITUACAO = [
+        ('DISPONIVEL', 'Disponível'),
+        ('EM_VIAGEM', 'Em viagem'),
+        ('MANUTENCAO', 'Em manutenção'),
+        ('INATIVO', 'Inativo'),
+    ]
+
+    tipo_carroceria = models.CharField(
+        max_length=20, choices=TIPO_CARROCERIA, blank=True, default='',
+        verbose_name='Tipo de Carroceria',
+    )
+    propriedade = models.CharField(
+        max_length=12, choices=PROPRIEDADE, default='FROTA',
+        verbose_name='Propriedade',
+    )
+    situacao = models.CharField(
+        max_length=12, choices=SITUACAO, default='DISPONIVEL',
+        verbose_name='Situação Operacional',
+    )
+    capacidade_kg = models.DecimalField(
+        max_digits=10, decimal_places=2, blank=True, null=True,
+        verbose_name='Capacidade de Carga (kg)',
+    )
+    renavam = models.CharField(
+        max_length=20, blank=True, default='', verbose_name='RENAVAM',
+    )
+    uf = models.CharField(
+        max_length=2, blank=True, default='', verbose_name='UF Licenciamento',
+    )
+    km_atual = models.IntegerField(
+        blank=True, null=True, verbose_name='KM Atual',
+    )
+    data_licenciamento = models.DateField(
+        blank=True, null=True, verbose_name='Vencimento Licenciamento',
+    )
+    vencimento_seguro = models.DateField(
+        blank=True, null=True, verbose_name='Vencimento Seguro',
+    )
+    proxima_manutencao = models.DateField(
+        blank=True, null=True, verbose_name='Próxima Manutenção',
+    )
+    rastreador = models.CharField(
+        max_length=50, blank=True, default='', verbose_name='Rastreador',
+    )
+    observacoes = models.TextField(
+        blank=True, default='', verbose_name='Observações',
+    )
+
     ativo = models.BooleanField(default=True, verbose_name='Ativo')
     data_cadastro = models.DateTimeField(
         auto_now_add=True, verbose_name='Data de Cadastro'
@@ -682,6 +753,20 @@ class ObraOPVidro(models.Model):
     largura = models.IntegerField(default=0, verbose_name='Largura (mm)')
     altura = models.IntegerField(default=0, verbose_name='Altura (mm)')
     observacao = models.CharField(max_length=255, blank=True, default='', verbose_name='Observação')
+
+    # Estado da etiqueta: quando o operador imprime (retira) a etiqueta, o
+    # vidro fica marcado e a linha aparece cinza na lista. Fica no banco para
+    # valer para todos os usuários/máquinas — antes era só localStorage.
+    etiqueta_retirada = models.BooleanField(
+        default=False, db_index=True, verbose_name='Etiqueta retirada'
+    )
+    etiqueta_retirada_em = models.DateTimeField(
+        null=True, blank=True, verbose_name='Retirada em'
+    )
+    etiqueta_retirada_por = models.ForeignKey(
+        'auth.User', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='+', verbose_name='Retirada por'
+    )
 
     class Meta:
         ordering = ['posicao']
@@ -1088,6 +1173,13 @@ class Romaneio(models.Model):
         max_length=100, blank=True, default='',
         verbose_name='Recebido por (quem assinou)',
     )
+    conferido_por = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='romaneios_conferidos', verbose_name='Conferido por',
+    )
+    data_conferencia = models.DateTimeField(
+        null=True, blank=True, verbose_name='Data da Conferência',
+    )
     criado_em = models.DateTimeField(auto_now_add=True, verbose_name='Criado em')
     atualizado_em = models.DateTimeField(auto_now=True, verbose_name='Atualizado em')
 
@@ -1176,6 +1268,14 @@ class RomaneioItem(models.Model):
     peso_kg = models.DecimalField(
         max_digits=10, decimal_places=2, null=True, blank=True,
         verbose_name='Peso (kg)',
+    )
+    peso_perfil = models.DecimalField(
+        max_digits=10, decimal_places=3, null=True, blank=True,
+        verbose_name='Peso Perfil (kg)',
+    )
+    peso_vidro = models.DecimalField(
+        max_digits=10, decimal_places=3, null=True, blank=True,
+        verbose_name='Peso Vidro (kg)',
     )
     volumes = models.PositiveIntegerField(
         null=True, blank=True, verbose_name='Volumes',
@@ -3018,3 +3118,36 @@ class Funcionario(models.Model):
     @property
     def tem_hora(self):
         return float(self.valor_hora or 0) > 0
+
+
+class FechamentoMes(models.Model):
+    """Histórico de fechamento de mês (backup gerado + limpeza feita).
+
+    Serve para consultar depois: qual mês foi fechado, em que arquivo, quantas
+    OPs/rastreios foram arquivados e quantos quilos entraram no backup.
+    """
+
+    criado_em = models.DateTimeField(auto_now_add=True, verbose_name='Fechado em')
+    usuario = models.ForeignKey(
+        'auth.User', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='+', verbose_name='Fechado por',
+    )
+    periodo_inicio = models.DateField(verbose_name='Início do período')
+    periodo_fim = models.DateField(verbose_name='Fim do período')
+    arquivo_nome = models.CharField(max_length=255, verbose_name='Arquivo')
+    arquivo_local = models.CharField(max_length=500, blank=True, default='', verbose_name='Caminho local')
+    arquivo_rede = models.CharField(max_length=500, blank=True, default='', verbose_name='Caminho na rede')
+    ops_exportadas = models.PositiveIntegerField(default=0, verbose_name='OPs exportadas')
+    ops_apagadas = models.PositiveIntegerField(default=0, verbose_name='OPs apagadas')
+    rastreios_apagados = models.PositiveIntegerField(default=0, verbose_name='Rastreios apagados')
+    movimentacoes_apagadas = models.PositiveIntegerField(default=0, verbose_name='Movimentações apagadas')
+    peso_kg = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name='Peso arquivado (kg)')
+    observacao = models.TextField(blank=True, default='', verbose_name='Observação')
+
+    class Meta:
+        ordering = ['-criado_em']
+        verbose_name = 'Fechamento de mês'
+        verbose_name_plural = 'Fechamentos de mês'
+
+    def __str__(self):
+        return f'{self.periodo_inicio:%m/%Y} — {self.arquivo_nome}'

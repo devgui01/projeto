@@ -146,5 +146,60 @@
 
 {% include 'core/partials/tabela_redimensionavel.html' with tabela_id="tabelaPerfis" storage_key="casanova_op_perfis_larguras" %}
 {% include 'core/partials/tabela_redimensionavel.html' with tabela_id="tabelaComponentes" storage_key="casanova_op_componentes_larguras" %}
-{% include 'core/partials/tabela_redimensionavel.html' with tabela_id="tabelaVidros" storage_key="casanova_op_vidros_larguras" %}
+<div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold text-uppercase small text-muted mb-0">
+                <i class="fa-solid fa-gem me-1"></i> Vidros da OP ({{ obra_op.vidros.count }})
+            </h6>
+            {% if obra_op.pode_editar %}
+            <a href="{% url 'editar_op_manual' obra_op.pk %}" class="btn btn-sm btn-outline-primary">
+                <i class="fa-solid fa-pen me-1"></i> Editar vidros
+            </a>
+            {% endif %}
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead>
+                    <tr class="small text-uppercase">
+                        <th>#</th>
+                        <th>Descrição</th>
+                        <th class="text-center">Largura</th>
+                        <th class="text-center">X</th>
+                        <th class="text-center">Altura</th>
+                        <th class="text-center">Qtd</th>
+                        <th>Cor</th>
+                        <th>Observação</th>
+                        <th class="text-center">Etiqueta</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in obra_op.vidros.all %}
+                    <tr>
+                        <td>{{ forloop.counter }}º</td>
+                        <td class="small fw-semibold">{{ v.descricao|default:"—" }}</td>
+                        <td class="text-center small">{{ v.largura|default:"—" }}</td>
+                        <td class="text-center small text-muted">X</td>
+                        <td class="text-center small">{{ v.altura|default:"—" }}</td>
+                        <td class="text-center small">{{ v.quantidade|default:1 }}</td>
+                        <td class="small">{{ v.cor|default:"—" }}</td>
+                        <td class="small text-muted">{{ v.observacao|default:"—"|truncatechars:34 }}</td>
+                        <td class="text-center">
+                            {% if v.etiqueta_retirada %}
+                            <span class="badge bg-success bg-opacity-10 text-success fw-semibold">Retirada</span>
+                            {% else %}
+                            <span class="badge bg-warning bg-opacity-10 text-warning fw-semibold">Pendente</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="9" class="text-center text-muted small py-3">
+                        Nenhum vidro cadastrado nesta OP. Use <strong>Editar</strong> para adicionar.
+                    </td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% include 'core/partials/tabela_redimensionavel.html' with tabela_id="tabelaVidros" storage_key="casanova_op_vidros_larguras" %}
 {% endblock %}
